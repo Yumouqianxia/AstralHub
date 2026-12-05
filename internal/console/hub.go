@@ -1238,6 +1238,17 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/console/yotta/import-plugin", func(w http.ResponseWriter, r *http.Request) {
 		h.proxyEngineJSON(w, http.MethodPost, "/v1/plugins/import", http.MaxBytesReader(w, r.Body, 256<<20), 60*time.Second)
 	})
+	mux.HandleFunc("GET /api/console/yotta/targets", func(w http.ResponseWriter, _ *http.Request) {
+		h.proxyEngineJSON(w, http.MethodGet, "/v1/targets", nil, 5*time.Second)
+	})
+	mux.HandleFunc("GET /api/console/yotta/windows", func(w http.ResponseWriter, _ *http.Request) {
+		h.proxyEngineJSON(w, http.MethodGet, "/v1/windows", nil, 5*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/yotta/workflows/bind-target", func(w http.ResponseWriter, r *http.Request) {
+		h.proxyEngineJSON(w, http.MethodPost, "/v1/workflows/bind-target", http.MaxBytesReader(w, r.Body, 64<<10), 15*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/yotta/targets/desktop-window", h.handleSaveDesktopTarget)
+	mux.HandleFunc("DELETE /api/console/yotta/targets/{slot}", h.handleDeleteTarget)
 	mux.HandleFunc("POST /api/console/import-pack", h.handleImportPack)
 
 	// LPAC-safe GET endpoints consumed by node.exe via Yotta network/http-session (1000ms host timeout)
@@ -1279,4 +1290,128 @@ func writeConsoleJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (h *Hub) handleSaveDesktopTarget(w http.ResponseWriter, r *http.Request) {
+	if !h.Idle() {
+		writeConsoleJSON(w, http.StatusConflict, map[string]string{"error": "请先停止当前运行中的任务，再修改目标窗口配置"})
+		return
+	}
+	base := h.getEngineURL()
+	if base == "" {
+		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "本地 Yotta 引擎未在线"})
+		return
+	}
+	var raw map[string]any
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&raw); err != nil {
+		writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "目标窗口参数无效"})
+		return
+	}
+	var bindIDs []string
+	if list, ok := raw["bindWorkflowIds"].([]any); ok {
+		for _, item := range list {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				bindIDs = append(bindIDs, strings.TrimSpace(s))
+			}
+		}
+	}
+	delete(raw, "bindWorkflowIds")
+
+	bodyBytes, _ := json.Marshal(raw)
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Post(base+"/v1/targets/desktop-window", "application/json", bytes.NewReader(bodyBytes))
+	if err != nil {
+		writeConsoleJSON(w, http.StatusBadGateway, map[string]string{"error": "连接 Yotta 引擎失败：" + err.Error()})
+		return
+	}
+	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(respBytes)
+		return
+	}
+	var saved struct {
+		OK           bool   `json:"ok"`
+		Slot         string `json:"slot"`
+		Applications any    `json:"applications"`
+		Targets      any    `json:"targets"`
+	}
+	_ = json.Unmarshal(respBytes, &saved)
+
+	restarted, warn := h.maybeRestartEngine(r.Context())
+	boundCount := 0
+	var bindFailures []string
+	if len(bindIDs) > 0 && saved.Slot != "" {
+		if liveBase := h.getEngineURL(); liveBase != "" {
+			bindPayload, _ := json.Marshal(map[string]any{
+				"workflowIds": bindIDs,
+				"targetSlot":  saved.Slot,
+			})
+			if bResp, bErr := client.Post(liveBase+"/v1/workflows/bind-target", "application/json", bytes.NewReader(bindPayload)); bErr == nil {
+				var bRes struct {
+					BoundCount int      `json:"boundCount"`
+					Failures   []string `json:"failures"`
+				}
+				_ = json.NewDecoder(io.LimitReader(bResp.Body, 1<<20)).Decode(&bRes)
+				bResp.Body.Close()
+				boundCount = bRes.BoundCount
+				bindFailures = bRes.Failures
+			}
+		}
+	}
+	h.addPackLog("info", fmt.Sprintf("已保存目标窗口「%s」（已绑定 %d 条工作流）", saved.Slot, boundCount))
+	writeConsoleJSON(w, http.StatusOK, map[string]any{
+		"ok":              true,
+		"slot":            saved.Slot,
+		"restartedEngine": restarted,
+		"warning":         warn,
+		"boundCount":      boundCount,
+		"bindFailures":    bindFailures,
+		"applications":    saved.Applications,
+		"targets":         saved.Targets,
+	})
+}
+
+func (h *Hub) handleDeleteTarget(w http.ResponseWriter, r *http.Request) {
+	if !h.Idle() {
+		writeConsoleJSON(w, http.StatusConflict, map[string]string{"error": "请先停止当前运行中的任务，再删除目标窗口"})
+		return
+	}
+	base := h.getEngineURL()
+	if base == "" {
+		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "本地 Yotta 引擎未在线"})
+		return
+	}
+	slot := url.PathEscape(strings.TrimSpace(r.PathValue("slot")))
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodDelete, base+"/v1/targets/"+slot, nil)
+	if err != nil {
+		writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
+	if err != nil {
+		writeConsoleJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
+		return
+	}
+	respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(respBytes)
+		return
+	}
+	restarted, warn := h.maybeRestartEngine(r.Context())
+	var delRes map[string]any
+	_ = json.Unmarshal(respBytes, &delRes)
+	if delRes == nil {
+		delRes = map[string]any{"ok": true}
+	}
+	delRes["restartedEngine"] = restarted
+	if warn != "" {
+		delRes["warning"] = warn
+	}
+	writeConsoleJSON(w, http.StatusOK, delRes)
 }

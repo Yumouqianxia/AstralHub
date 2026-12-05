@@ -1039,6 +1039,7 @@
             <button id="btnEditGame" class="icon-btn" onclick="openEditActiveGame()" title="编辑当前游戏名称 / 图标 / 删除">
               <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
             </button>
+            <button id="btnTargetConfig" class="btn-ghost-sm" onclick="openTargetModal()" title="扫描游戏窗口并一键绑定到当前游戏全部任务">目标窗口</button>
             <button id="btnMountResource" class="btn-accent-sm" onclick="openMountModal()" title="从本地 Yotta 导入或挂载工作流与插件">＋ 挂载</button>
             <button id="btnToggleAll" class="btn-ghost-sm" onclick="toggleAllTasks()">全选</button>
           </div>
@@ -1200,6 +1201,90 @@
   </div>
 </div>
 
+<!-- ==================== Modal 2.5: 游戏目标窗口配置与一键绑定 ==================== -->
+<div id="targetModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeTargetModal()">
+  <div class="modal" style="width:660px;">
+    <div class="modal-head">
+      <div class="modal-title">目标窗口配置与绑定</div>
+      <button type="button" class="icon-btn" onclick="closeTargetModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <span class="form-label">已配置的本地目标窗口</span>
+          <button type="button" class="btn-ghost-sm" onclick="loadTargetModalData()">刷新列表</button>
+        </div>
+        <div id="targetExistingList" class="res-list" style="max-height:170px;"></div>
+      </div>
+
+      <div class="group-card">
+        <div class="group-head">
+          <div class="group-title-wrap">
+            <svg class="group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+            <span class="group-title">新增 / 更新游戏窗口目标</span>
+          </div>
+          <button type="button" class="btn-accent-sm" onclick="scanLiveWindows()">扫描运行中的窗口</button>
+        </div>
+        <div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">快速从运行窗口填入</div><div class="form-help">先打开游戏再点右上角「扫描运行中的窗口」</div></div>
+            <div class="form-ctrl">
+              <select id="tmWinPicker" class="ctrl-select" onchange="applyPickedWindow(this.value)">
+                <option value="">— 点击右上角扫描正在运行的窗口 —</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">目标名称 / 槽位 ID</div><div class="form-help">如：wuwa / window-target</div></div>
+            <div class="form-ctrl" style="gap:8px;">
+              <input id="tmLabel" class="ctrl-input" placeholder="名称（如 鸣潮）">
+              <input id="tmSlot" class="ctrl-input" placeholder="槽位（默认自动生成）">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">窗口标题 &amp; 匹配方式</div><div class="form-help">扫描填入会自动保留精确尾随空格（如「鸣潮  」）</div></div>
+            <div class="form-ctrl" style="gap:8px;">
+              <input id="tmTitle" class="ctrl-input" placeholder="窗口标题">
+              <select id="tmMatch" class="ctrl-select" style="width:110px;flex-shrink:0;">
+                <option value="exact">精确</option>
+                <option value="regex">正则</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">窗口类名（ClassName）</div><div class="form-help">如 UnrealWindow / UnityWndClass</div></div>
+            <div class="form-ctrl"><input id="tmClass" class="ctrl-input" placeholder="可选，扫描窗口会自动填入"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">主程序路径（.exe）</div><div class="form-help">游戏主进程完整路径</div></div>
+            <div class="form-ctrl"><input id="tmExe" class="ctrl-input" placeholder="如 D:\Game\Client-Win64-Shipping.exe"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">后台截屏 / 输入驱动</div><div class="form-help">纯后台推荐 WGC + PostMessage</div></div>
+            <div class="form-ctrl" style="gap:8px;">
+              <select id="tmCapture" class="ctrl-select">
+                <option value="wgc">WGC（推荐纯后台）</option>
+                <option value="gdi">GDI</option>
+              </select>
+              <select id="tmInput" class="ctrl-select">
+                <option value="postmessage">PostMessage（不抢鼠标）</option>
+                <option value="sendinput">SendInput</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span style="font-size:12px;color:var(--text-3);">保存后将自动重载 Yotta 引擎并即时生效</span>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeTargetModal()">关闭</button>
+        <button id="btnSaveTargetBind" type="button" class="btn-modal-primary" onclick="saveAndBindTarget()">保存并绑定到当前游戏全部任务</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ==================== Modal 3: GitHub Release 热更新 ==================== -->
 <div id="updateModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeUpdateModal()">
   <div class="modal" style="width:560px;">
@@ -1285,6 +1370,8 @@
 <script>
 let snap = null;
 let engineInfo = null;
+let wasEngineConnected = false;
+let liveScannedWindows = [];
 let updaterInfo = null;
 let updaterPollTimer = null;
 let packImporting = false;
@@ -2547,9 +2634,12 @@ async function pollStatus() {
     const fresh = await api("/api/console/snapshot");
     if (!snap) {
       snap = fresh;
+      wasEngineConnected = !!fresh.status.engineHubConnected;
       renderAll();
     } else {
       const {teamOverride} = snap.state.global;
+      const justConnected = !wasEngineConnected && !!fresh.status.engineHubConnected;
+      wasEngineConnected = !!fresh.status.engineHubConnected;
       snap.status = fresh.status;
       snap.logs = fresh.logs;
       snap.state.global = {...fresh.state.global, teamOverride};
@@ -2571,6 +2661,10 @@ async function pollStatus() {
           if (curT && curT.mode === "daemon") renderWorkspace();
         }
       }
+      if (justConnected) {
+        retryErroredFormsOnReconnect();
+        renderWorkspace();
+      }
       renderRuntimeChrome();
     }
     if (document.getElementById("engineModalBackdrop").classList.contains("open") || !fresh.status.engineHubConnected || !engineInfo) {
@@ -2587,6 +2681,182 @@ async function pollStatus() {
     if (chipHub) chipHub.className = "status-chip off";
     const hubText = document.getElementById("hubText");
     if (hubText) hubText.textContent = "离线";
+  }
+}
+
+/* ==================== Target Window Management ==================== */
+async function openTargetModal() {
+  document.getElementById("targetModalBackdrop").classList.add("open");
+  await loadTargetModalData();
+}
+
+function closeTargetModal() {
+  document.getElementById("targetModalBackdrop").classList.remove("open");
+}
+
+async function loadTargetModalData() {
+  const list = document.getElementById("targetExistingList");
+  list.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-3);">正在读取本地目标窗口配置…</div>`;
+  try {
+    const cache = await refreshYottaTargets(true);
+    const targets = cache.targets || [];
+    const appsBySlot = {};
+    (cache.applications || []).forEach(a => { appsBySlot[a.slot] = a; });
+    if (!targets.length) {
+      list.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-3);font-size:12.5px;">尚未配置任何游戏目标窗口。请打开游戏后点击下方「扫描运行中的窗口」一键添加并绑定。</div>`;
+      return;
+    }
+    list.innerHTML = "";
+    targets.forEach(t => {
+      let prof = {};
+      try { prof = typeof t.profile === "string" ? JSON.parse(t.profile) : (t.profile || {}); } catch {}
+      const app = appsBySlot[prof.applicationSlot] || {};
+      const item = document.createElement("div");
+      item.className = "res-item";
+      item.style.cursor = "default";
+      item.innerHTML = `
+        <div class="res-item-info">
+          <div class="res-item-title">
+            <span>${escapeHtml(t.label || t.slot)}</span>
+            <span class="st-badge st-done">${escapeHtml(t.slot)}</span>
+          </div>
+          <div class="res-item-sub">窗口：${escapeHtml(prof.windowTitle || "(未填)")} · 类名：${escapeHtml(prof.windowClass || "-")} · ${escapeHtml(prof.captureBackend || "wgc")}/${escapeHtml(prof.inputBackend || "postmessage")}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" class="btn-accent-sm" data-act="bind">绑定到当前游戏</button>
+          <button type="button" class="btn-ghost-sm" data-act="edit">编辑</button>
+          <button type="button" class="btn-danger-sm" data-act="del">删除</button>
+        </div>
+      `;
+      item.querySelector('[data-act="bind"]').addEventListener("click", () => bindTargetSlotToActiveGame(t.slot));
+      item.querySelector('[data-act="edit"]').addEventListener("click", () => {
+        document.getElementById("tmLabel").value = t.label || "";
+        document.getElementById("tmSlot").value = t.slot || "";
+        document.getElementById("tmTitle").value = prof.windowTitle || "";
+        document.getElementById("tmMatch").value = prof.windowTitleMatch === "regex" ? "regex" : "exact";
+        document.getElementById("tmClass").value = prof.windowClass || "";
+        document.getElementById("tmExe").value = app.executable || "";
+        document.getElementById("tmCapture").value = prof.captureBackend === "gdi" ? "gdi" : "wgc";
+        document.getElementById("tmInput").value = prof.inputBackend === "sendinput" ? "sendinput" : "postmessage";
+      });
+      item.querySelector('[data-act="del"]').addEventListener("click", () => deleteTargetSlot(t.slot));
+      list.appendChild(item);
+    });
+  } catch (e) {
+    list.innerHTML = `<div style="padding:18px;color:var(--st-error);">读取失败：${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function scanLiveWindows() {
+  const picker = document.getElementById("tmWinPicker");
+  picker.innerHTML = `<option value="">正在扫描当前桌面窗口…</option>`;
+  try {
+    const res = await api("/api/console/yotta/windows");
+    liveScannedWindows = res.windows || [];
+    picker.innerHTML = `<option value="">— 共检测到 ${liveScannedWindows.length} 个窗口，请选择游戏窗口 —</option>`;
+    liveScannedWindows.forEach((w, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.textContent = `${w.title}  [${w.processName} · ${w.className || "Window"}]`;
+      picker.appendChild(opt);
+    });
+    if (!liveScannedWindows.length) showToast("未扫描到可见窗口，请确认游戏已启动", "warn");
+  } catch (e) {
+    picker.innerHTML = `<option value="">扫描失败：${escapeHtml(e.message)}</option>`;
+    showToast("扫描窗口失败：" + e.message, "error");
+  }
+}
+
+function applyPickedWindow(val) {
+  if (val === "") return;
+  const w = liveScannedWindows[Number(val)];
+  if (!w) return;
+  const g = getActiveGame();
+  if (!document.getElementById("tmLabel").value.trim()) {
+    document.getElementById("tmLabel").value = (g && g.name) ? g.name : w.title.trim();
+  }
+  if (!document.getElementById("tmSlot").value.trim()) {
+    document.getElementById("tmSlot").value = "window-target";
+  }
+  document.getElementById("tmTitle").value = w.title;
+  document.getElementById("tmMatch").value = "exact";
+  document.getElementById("tmClass").value = w.className || "";
+  document.getElementById("tmExe").value = w.executable || "";
+  showToast(`已填入窗口「${w.title.trim()}」信息`);
+}
+
+function activeGameWorkflowIds() {
+  const g = getActiveGame();
+  if (!g) return [];
+  return [...new Set((g.tasks || []).filter(t => t.source === "workflow" && t.workflowId).map(t => t.workflowId))];
+}
+
+async function bindTargetSlotToActiveGame(slot) {
+  const wfIds = activeGameWorkflowIds();
+  if (!wfIds.length) {
+    showToast("当前游戏空间没有可绑定的工作流任务", "warn");
+    return;
+  }
+  try {
+    const res = await api("/api/console/yotta/workflows/bind-target", "POST", {
+      workflowIds: wfIds,
+      targetSlot: slot,
+    });
+    workflowForms.clear();
+    renderWorkspace();
+    showToast(`已将目标「${slot}」绑定到当前游戏 ${res.boundCount || 0} 条工作流`);
+    if (res.failures && res.failures.length) {
+      showToast("部分工作流绑定提示：" + res.failures[0], "warn");
+    }
+  } catch (e) {
+    showToast("绑定失败：" + e.message, "error");
+  }
+}
+
+async function saveAndBindTarget() {
+  const btn = document.getElementById("btnSaveTargetBind");
+  const payload = {
+    label: document.getElementById("tmLabel").value.trim(),
+    slot: document.getElementById("tmSlot").value.trim(),
+    windowTitle: document.getElementById("tmTitle").value,
+    windowTitleMatch: document.getElementById("tmMatch").value,
+    windowClass: document.getElementById("tmClass").value.trim(),
+    executable: document.getElementById("tmExe").value.trim(),
+    captureBackend: document.getElementById("tmCapture").value,
+    inputBackend: document.getElementById("tmInput").value,
+    bindWorkflowIds: activeGameWorkflowIds(),
+  };
+  if (!payload.executable) {
+    showToast("请先扫描选择游戏窗口或填写主程序 .exe 路径", "warn");
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = "保存并重载引擎中…";
+  try {
+    const res = await api("/api/console/yotta/targets/desktop-window", "POST", payload);
+    workflowForms.clear();
+    await loadTargetModalData();
+    renderWorkspace();
+    showToast(`目标「${res.slot}」已保存${res.boundCount ? `并绑定到 ${res.boundCount} 条工作流` : ""}`);
+    if (res.warning) showToast(res.warning, "warn");
+  } catch (e) {
+    showToast("保存目标窗口失败：" + e.message, "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "保存并绑定到当前游戏全部任务";
+  }
+}
+
+async function deleteTargetSlot(slot) {
+  if (!confirm(`确定删除目标窗口「${slot}」吗？`)) return;
+  try {
+    await api("/api/console/yotta/targets/" + encodeURIComponent(slot), "DELETE");
+    workflowForms.clear();
+    await loadTargetModalData();
+    renderWorkspace();
+    showToast(`已删除目标「${slot}」`, "warn");
+  } catch (e) {
+    showToast("删除失败：" + e.message, "error");
   }
 }
 

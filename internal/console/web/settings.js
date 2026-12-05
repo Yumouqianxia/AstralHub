@@ -9,6 +9,36 @@
  * ============================================================================ */
 
 const workflowForms = new Map();
+let yottaTargetsCache = { loaded: false, loading: false, targets: [], applications: [] };
+
+async function refreshYottaTargets(force = false) {
+  if (yottaTargetsCache.loading) return yottaTargetsCache;
+  if (yottaTargetsCache.loaded && !force) return yottaTargetsCache;
+  yottaTargetsCache.loading = true;
+  try {
+    const data = await api("/api/console/yotta/targets");
+    yottaTargetsCache.targets = data.targets || [];
+    yottaTargetsCache.applications = data.applications || [];
+    yottaTargetsCache.loaded = true;
+  } catch {
+    // keep previous cache
+  } finally {
+    yottaTargetsCache.loading = false;
+  }
+  return yottaTargetsCache;
+}
+
+function retryErroredFormsOnReconnect() {
+  for (const [id, form] of workflowForms.entries()) {
+    if (!form.data) workflowForms.delete(id);
+  }
+  if (!pluginSettings.snapshot && pluginSettings.error) {
+    pluginSettings.catalog = null;
+    pluginSettings.error = "";
+  }
+  yottaTargetsCache.loaded = false;
+  void refreshYottaTargets(true);
+}
 
 /* ==================== SVG Icons ==================== */
 const ICONS = {
@@ -495,7 +525,10 @@ function refreshWorkflowForm(id, form = { draft: new Map(), invalid: new Set(), 
   form.error = "";
   api(workflowParamPath(id)).then(data => {
     form.data = data;
-    const fields = new Set((data.variables || []).map(v => v.parameter.id));
+    const fields = new Set([
+      ...(data.variables || []).map(v => v.parameter.id),
+      ...(data.targets || []).map(t => "@target/" + t.id),
+    ]);
     for (const key of form.draft.keys()) {
       if (!fields.has(key)) form.draft.delete(key);
     }
@@ -848,8 +881,69 @@ function renderWorkflowParameters(area, id, taskObj = null) {
 
   const variables = form.data.variables || [];
   const blocks = form.data.blocks || [];
+  const targets = form.data.targets || [];
+
+  if (targets.length > 0) {
+    if (!yottaTargetsCache.loaded && !yottaTargetsCache.loading) {
+      void refreshYottaTargets(true).then(() => {
+        const liveArea = currentWorkflowArea(id);
+        if (liveArea) renderWorkflowParameters(liveArea, id, taskObj);
+      });
+    }
+    const desktopTargets = (yottaTargetsCache.targets || []).filter(t => t.targetKind === "desktop-window" || !t.targetKind);
+    const { card: targetCard, head: targetHead, body: targetBody } = createGroupCard(
+      "目标窗口绑定",
+      "选择此任务运行所绑定的本地游戏窗口目标",
+      "TARGET",
+      ICONS.radar
+    );
+    const cfgBtn = document.createElement("button");
+    cfgBtn.type = "button";
+    cfgBtn.className = "btn-accent-sm";
+    cfgBtn.textContent = "配置目标窗口";
+    cfgBtn.addEventListener("click", () => openTargetModal());
+    const ov = targetHead.querySelector(".overline");
+    if (ov) ov.replaceWith(cfgBtn);
+    else targetHead.appendChild(cfgBtn);
+
+    let hasMissingTarget = false;
+    for (const role of targets) {
+      const key = "@target/" + role.id;
+      const curSlot = form.draft.has(key)
+        ? form.draft.get(key)
+        : (Object.hasOwn(form.data.values || {}, key) ? form.data.values[key] : "");
+      if (!curSlot) hasMissingTarget = true;
+
+      const opts = [{ value: "", label: desktopTargets.length ? "— 请选择目标窗口 —" : "— 尚未配置目标窗口（请点右上角配置）—" }];
+      for (const dt of desktopTargets) {
+        let winHint = "";
+        try {
+          const p = typeof dt.profile === "string" ? JSON.parse(dt.profile) : (dt.profile || {});
+          if (p.windowTitle) winHint = ` · ${p.windowTitle.trim()}`;
+        } catch {}
+        opts.push({ value: dt.slot, label: `${dt.label || dt.slot} (${dt.slot}${winHint})` });
+      }
+      const sel = createSelect(opts, curSlot || "", !!form.conflict, nextSlot => {
+        form.invalid.delete(key);
+        const saved = Object.hasOwn(form.data.values || {}, key) ? form.data.values[key] : "";
+        if (equivalentValue(saved, nextSlot)) form.draft.delete(key);
+        else form.draft.set(key, nextSlot);
+        renderWorkflowParameters(area, id, taskObj);
+        scheduleWorkflowParamSave(id, 120);
+      });
+      createFormRow(targetBody, role.name || role.id, `目标槽位：${role.id}（${role.kind || "desktop-window"}）`, sel);
+    }
+    if (hasMissingTarget) {
+      area.appendChild(createInlineBanner("当前任务尚未绑定游戏窗口目标，启动前请先选择已有目标或点击「配置目标窗口」一键扫描绑定。", {
+        actionLabel: "配置目标窗口",
+        onAction: () => openTargetModal(),
+      }));
+    }
+    area.appendChild(targetCard);
+  }
+
   if (!variables.length) {
-    area.appendChild(createEmptyCard("这条任务开箱即用，暂无需要调整的运行参数。"));
+    if (!targets.length) area.appendChild(createEmptyCard("这条任务开箱即用，暂无需要调整的运行参数。"));
     return;
   }
 
