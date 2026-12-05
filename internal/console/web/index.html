@@ -574,6 +574,12 @@
     display: inline-flex; align-items: center; justify-content: center;
   }
   .daemon-icon-badge svg { width: 13px; height: 13px; }
+  .plugin-icon-badge {
+    width: 24px; height: 24px; border-radius: var(--r-sm); flex-shrink: 0;
+    background: var(--gold-soft); border: 1px solid var(--gold-bd); color: var(--gold-400);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .plugin-icon-badge svg { width: 13px; height: 13px; }
 
   .queue-footer {
     padding: 12px 12px 14px; border-top: 1px solid var(--line-1); background: var(--glass-2);
@@ -1994,7 +2000,7 @@ function renderTaskList() {
 
     const card = document.createElement("div");
     let cls = "task-card";
-    if (t.id === selectedTaskId) cls += " selected";
+    if (activeTab !== "global" && t.id === selectedTaskId) cls += " selected";
     if (!t.enabled) cls += " unchecked";
     if (isRunning) cls += " running";
     else if (st === "done") cls += " done";
@@ -2081,15 +2087,19 @@ function renderTaskList() {
     list.appendChild(card);
   });
 
-  if (daemonEntries.length > 0) {
+  const pluginPanels = (typeof pluginSettings !== "undefined" && pluginSettings.catalog && Array.isArray(pluginSettings.catalog.panels))
+    ? pluginSettings.catalog.panels
+    : [];
+
+  if (daemonEntries.length > 0 || pluginPanels.length > 0) {
     const divider = document.createElement("div");
     divider.className = "daemon-divider";
     divider.innerHTML = `
       <span class="daemon-divider-title">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
-        <span>常驻后台</span>
+        <span>常驻与插件</span>
       </span>
-      <span class="daemon-divider-hint" title="执行顺序队列时自动让出，队列完成后自动恢复">自动抢占 / 恢复</span>
+      <span class="daemon-divider-hint" title="常驻任务自动抢占恢复；点击插件直接编辑全局选项与按键">常驻 · 插件配置</span>
     `;
     list.appendChild(divider);
 
@@ -2103,7 +2113,7 @@ function renderTaskList() {
 
       const card = document.createElement("div");
       let cls = "task-card daemon-card";
-      if (t.id === selectedTaskId) cls += " selected";
+      if (activeTab !== "global" && t.id === selectedTaskId) cls += " selected";
       if (isActiveDaemon) cls += " running";
       card.className = cls;
 
@@ -2114,7 +2124,7 @@ function renderTaskList() {
         : `<span class="st-badge st-stopped">待机</span>`;
 
       card.innerHTML = `
-        <span class="daemon-icon-badge" title="常驻后台任务（不参与顺序队列）">
+        <span class="daemon-icon-badge" title="常驻后台任务（队列运行时自动让出并在完成后恢复）">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
         </span>
         <div class="task-meta">
@@ -2141,6 +2151,37 @@ function renderTaskList() {
       card.querySelector(".sw input").addEventListener("change", (e) => {
         e.stopPropagation();
         toggleDaemon(t.id, e.target.checked);
+      });
+      list.appendChild(card);
+    });
+
+    pluginPanels.forEach(panel => {
+      const title = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.titleKey)) || panel.ownerName || panel.id;
+      const desc = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.descriptionKey)) || "点击编辑插件选项、快捷键与全局开关";
+      const isSelectedPlugin = activeTab === "global" && pluginSettings.selectedId === panel.id;
+
+      const card = document.createElement("div");
+      card.className = "task-card daemon-card" + (isSelectedPlugin ? " selected" : "");
+      card.innerHTML = `
+        <span class="plugin-icon-badge" title="本地扩展插件配置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
+        </span>
+        <div class="task-meta">
+          <div class="task-top">
+            <span class="task-title">${escapeHtml(title)}</span>
+            <span class="src-tag">插件</span>
+          </div>
+          <div class="task-sub">${escapeHtml(desc)}</div>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        const needSwitch = pluginSettings.selectedId !== panel.id || !pluginSettings.snapshot;
+        pluginSettings.selectedId = panel.id;
+        activeTab = "global";
+        updateSegSlider();
+        renderTaskList();
+        if (needSwitch) void refreshPluginSettings(panel.id);
+        else renderWorkspace();
       });
       list.appendChild(card);
     });
@@ -2193,6 +2234,7 @@ function switchTab(tab) {
     document.getElementById("errBadge").classList.remove("show");
   }
   updateSegSlider();
+  renderTaskList();
   renderWorkspace();
 }
 
@@ -2636,6 +2678,7 @@ async function pollStatus() {
       snap = fresh;
       wasEngineConnected = !!fresh.status.engineHubConnected;
       renderAll();
+      if (wasEngineConnected && typeof ensurePluginCatalogLoaded === "function") void ensurePluginCatalogLoaded();
     } else {
       const {teamOverride} = snap.state.global;
       const justConnected = !wasEngineConnected && !!fresh.status.engineHubConnected;
@@ -2663,6 +2706,7 @@ async function pollStatus() {
       }
       if (justConnected) {
         retryErroredFormsOnReconnect();
+        if (typeof ensurePluginCatalogLoaded === "function") void ensurePluginCatalogLoaded();
         renderWorkspace();
       }
       renderRuntimeChrome();

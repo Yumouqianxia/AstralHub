@@ -570,6 +570,10 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 		return
 	}
 	client := &http.Client{Timeout: 4 * time.Second}
+	// Auto-bind game's default target slot if this workflow still has an unbound target role.
+	if defaultSlot := h.activeGameDefaultTarget(); defaultSlot != "" && ts.WorkflowID != "" {
+		h.ensureWorkflowTargetBound(client, engineURL, ts.WorkflowID, defaultSlot)
+	}
 	payload, _ := json.Marshal(map[string]string{"workflowId": ts.WorkflowID})
 	resp, err := client.Post(engineURL+"/v1/runs/start", "application/json", bytes.NewReader(payload))
 	if err != nil {
@@ -1245,7 +1249,18 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 		h.proxyEngineJSON(w, http.MethodGet, "/v1/windows", nil, 5*time.Second)
 	})
 	mux.HandleFunc("POST /api/console/yotta/workflows/bind-target", func(w http.ResponseWriter, r *http.Request) {
-		h.proxyEngineJSON(w, http.MethodPost, "/v1/workflows/bind-target", http.MaxBytesReader(w, r.Body, 64<<10), 15*time.Second)
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+		if err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "绑定请求过大"})
+			return
+		}
+		var req struct {
+			TargetSlot string `json:"targetSlot"`
+		}
+		if json.Unmarshal(body, &req) == nil && strings.TrimSpace(req.TargetSlot) != "" {
+			h.setActiveGameDefaultTarget(strings.TrimSpace(req.TargetSlot))
+		}
+		h.proxyEngineJSON(w, http.MethodPost, "/v1/workflows/bind-target", bytes.NewReader(body), 15*time.Second)
 	})
 	mux.HandleFunc("POST /api/console/yotta/targets/desktop-window", h.handleSaveDesktopTarget)
 	mux.HandleFunc("DELETE /api/console/yotta/targets/{slot}", h.handleDeleteTarget)
@@ -1344,6 +1359,7 @@ func (h *Hub) handleSaveDesktopTarget(w http.ResponseWriter, r *http.Request) {
 	boundCount := 0
 	var bindFailures []string
 	if len(bindIDs) > 0 && saved.Slot != "" {
+		h.setActiveGameDefaultTarget(saved.Slot)
 		if liveBase := h.getEngineURL(); liveBase != "" {
 			bindPayload, _ := json.Marshal(map[string]any{
 				"workflowIds": bindIDs,
@@ -1414,4 +1430,71 @@ func (h *Hub) handleDeleteTarget(w http.ResponseWriter, r *http.Request) {
 		delRes["warning"] = warn
 	}
 	writeConsoleJSON(w, http.StatusOK, delRes)
+}
+
+func (h *Hub) activeGameDefaultTarget() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if g, ok := h.activeGameLocked(); ok {
+		return strings.TrimSpace(g.DefaultTargetSlot)
+	}
+	return ""
+}
+
+func (h *Hub) setActiveGameDefaultTarget(slot string) {
+	slot = strings.TrimSpace(slot)
+	if slot == "" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := range h.state.Games {
+		if h.state.Games[i].ID == h.state.ActiveGame {
+			if h.state.Games[i].DefaultTargetSlot != slot {
+				h.state.Games[i].DefaultTargetSlot = slot
+				_ = h.saveLocked(h.state)
+			}
+			return
+		}
+	}
+}
+
+func (h *Hub) ensureWorkflowTargetBound(client *http.Client, engineURL, workflowID, targetSlot string) {
+	pResp, err := client.Get(engineURL + "/v1/workflows/" + url.PathEscape(workflowID) + "/parameters")
+	if err != nil {
+		return
+	}
+	var cfg struct {
+		Targets []struct {
+			ID   string `json:"id"`
+			Kind string `json:"kind"`
+		} `json:"targets"`
+		Values map[string]any `json:"values"`
+	}
+	decErr := json.NewDecoder(io.LimitReader(pResp.Body, 1<<20)).Decode(&cfg)
+	pResp.Body.Close()
+	if decErr != nil || len(cfg.Targets) == 0 {
+		return
+	}
+	needsBind := false
+	for _, role := range cfg.Targets {
+		if role.Kind != "" && role.Kind != "desktop-window" && role.Kind != "automation" {
+			continue
+		}
+		v, ok := cfg.Values["@target/"+role.ID]
+		if !ok || v == nil || strings.TrimSpace(fmt.Sprintf("%v", v)) == "" {
+			needsBind = true
+			break
+		}
+	}
+	if !needsBind {
+		return
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"workflowIds": []string{workflowID},
+		"targetSlot":  targetSlot,
+	})
+	if bResp, bErr := client.Post(engineURL+"/v1/workflows/bind-target", "application/json", bytes.NewReader(payload)); bErr == nil {
+		bResp.Body.Close()
+	}
 }

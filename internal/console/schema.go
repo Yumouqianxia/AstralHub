@@ -61,12 +61,13 @@ func (t TaskState) IsDaemon() bool {
 }
 
 type GameSpace struct {
-	ID        string      `json:"id"`
-	Name      string      `json:"name"`
-	IconText  string      `json:"iconText,omitempty"`  // 1-2 chars or emoji
-	IconImage string      `json:"iconImage,omitempty"` // optional data:image/... URL
-	Subtitle  string      `json:"subtitle,omitempty"`
-	Tasks     []TaskState `json:"tasks"`
+	ID                string      `json:"id"`
+	Name              string      `json:"name"`
+	IconText          string      `json:"iconText,omitempty"`          // 1-2 chars or emoji
+	IconImage         string      `json:"iconImage,omitempty"`         // optional data:image/... URL
+	Subtitle          string      `json:"subtitle,omitempty"`
+	DefaultTargetSlot string      `json:"defaultTargetSlot,omitempty"` // default Yotta target slot auto-bound to workflows in this game
+	Tasks             []TaskState `json:"tasks"`
 }
 
 type GlobalSettings struct {

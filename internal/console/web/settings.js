@@ -1077,6 +1077,21 @@ function isKeybindComponent(component, groupId = "") {
   return id.startsWith("key-") || field.startsWith("key-") || field.startsWith("key_") || gid.includes("key");
 }
 
+async function ensurePluginCatalogLoaded() {
+  if (pluginSettings.catalog || pluginSettings.loading) return;
+  try {
+    const cat = await api("/api/console/yotta/plugin-panels");
+    pluginSettings.catalog = cat;
+    const panels = cat.panels || [];
+    if (!activePanel() && panels.length) {
+      pluginSettings.selectedId = panels[0].id;
+    }
+    if (typeof renderTaskList === "function") renderTaskList();
+  } catch {
+    // ignore until engine is ready
+  }
+}
+
 async function refreshPluginSettings(id = "") {
   if (pluginSettings.loading || pluginSettings.saving) return;
   pluginSettings.loading = true;
@@ -1098,6 +1113,7 @@ async function refreshPluginSettings(id = "") {
     pluginSettings.error = error.message;
   } finally {
     pluginSettings.loading = false;
+    if (typeof renderTaskList === "function") renderTaskList();
     if (activeTab === "global") renderWorkspace();
   }
 }
