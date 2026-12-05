@@ -38,6 +38,7 @@ type PackTaskSpec struct {
 	File     string `json:"file"`
 	Title    string `json:"title,omitempty"`
 	Subtitle string `json:"subtitle,omitempty"`
+	Mode     string `json:"mode,omitempty"` // "queue" (default) or "daemon"
 	Enabled  *bool  `json:"enabled,omitempty"`
 }
 
@@ -683,6 +684,7 @@ func (h *Hub) attachImportedWorkflows(manifest *PackManifest, iconDataURL, targe
 		wf       ImportedWorkflowSummary
 		title    string
 		subtitle string
+		mode     string
 		enabled  bool
 	}
 	var ordered []mountEntry
@@ -708,19 +710,20 @@ func (h *Hub) attachImportedWorkflows(manifest *PackManifest, iconDataURL, targe
 			}
 			used[matchIdx] = true
 			wf := imported[matchIdx]
-			en := true
-			if ts.Enabled != nil {
-				en = *ts.Enabled
-			}
 			title := strings.TrimSpace(ts.Title)
 			if title == "" {
 				title = wf.Name
+			}
+			mode := normalizeTaskMode(ts.Mode, wf.ID, title)
+			en := mode != "daemon"
+			if ts.Enabled != nil {
+				en = *ts.Enabled
 			}
 			sub := strings.TrimSpace(ts.Subtitle)
 			if sub == "" {
 				sub = wf.Description
 			}
-			ordered = append(ordered, mountEntry{wf: wf, title: title, subtitle: sub, enabled: en})
+			ordered = append(ordered, mountEntry{wf: wf, title: title, subtitle: sub, mode: mode, enabled: en})
 		}
 	}
 
@@ -728,11 +731,13 @@ func (h *Hub) attachImportedWorkflows(manifest *PackManifest, iconDataURL, targe
 		if used[idx] {
 			continue
 		}
+		mode := normalizeTaskMode("", wf.ID, wf.Name)
 		ordered = append(ordered, mountEntry{
 			wf:       wf,
 			title:    wf.Name,
 			subtitle: wf.Description,
-			enabled:  true,
+			mode:     mode,
+			enabled:  mode != "daemon",
 		})
 	}
 
@@ -751,6 +756,9 @@ func (h *Hub) attachImportedWorkflows(manifest *PackManifest, iconDataURL, targe
 			if item.subtitle != "" {
 				g.Tasks[existingIdx].Subtitle = item.subtitle
 			}
+			if item.mode != "" {
+				g.Tasks[existingIdx].Mode = item.mode
+			}
 			continue
 		}
 		shortID := item.wf.ID
@@ -760,6 +768,7 @@ func (h *Hub) attachImportedWorkflows(manifest *PackManifest, iconDataURL, targe
 		g.Tasks = append(g.Tasks, TaskState{
 			ID:         fmt.Sprintf("wf-%s-%d", shortID, len(g.Tasks)+1),
 			Source:     "workflow",
+			Mode:       item.mode,
 			WorkflowID: item.wf.ID,
 			Title:      item.title,
 			Subtitle:   item.subtitle,

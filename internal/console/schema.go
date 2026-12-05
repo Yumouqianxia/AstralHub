@@ -47,12 +47,17 @@ type GameSchema struct {
 type TaskState struct {
 	ID         string         `json:"id"`
 	Source     string         `json:"source,omitempty"`     // "plugin" (default) or "workflow"
+	Mode       string         `json:"mode,omitempty"`       // "queue" (default) or "daemon" (resident background task)
 	PluginTask string         `json:"pluginTask,omitempty"` // plugin task schema ID (defaults to ID when source=="plugin")
 	WorkflowID string         `json:"workflowId,omitempty"` // Yotta workflow ID when source=="workflow"
 	Title      string         `json:"title,omitempty"`      // Display title override (required for workflow tasks)
 	Subtitle   string         `json:"subtitle,omitempty"`   // Subtitle override
 	Enabled    bool           `json:"enabled"`
 	Params     map[string]any `json:"params,omitempty"`
+}
+
+func (t TaskState) IsDaemon() bool {
+	return t.Mode == "daemon"
 }
 
 type GameSpace struct {

@@ -74,10 +74,17 @@
     {
       "file": "workflows/02-farm.yotta-workflow",
       "enabled": false
+    },
+    {
+      "file": "workflows/03-resident-helper.yotta-workflow",
+      "title": "常驻后台助手",
+      "mode": "daemon"
     }
   ]
 }
 ```
+
+> 标记 `"mode": "daemon"` 的任务会自动归入中栏下方的 **常驻后台** 独立区域：不参与「全选」与顺序队列，平时闲时常驻运行；启动顺序队列或单项任务时自动让出控制权，队列完成后自动恢复运行。
 
 > 即使不包含 `astralhub-pack.json`，直接把若干 `.ynp` 与 `.yotta-workflow` 打成普通 `.zip` 拖入也能自动导入，并在空白环境下以 ZIP 文件名自动创建游戏空间。
 

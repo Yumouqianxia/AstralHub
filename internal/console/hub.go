@@ -56,6 +56,8 @@ type RuntimeStatus struct {
 	ActiveRunID        string            `json:"activeRunId,omitempty"`
 	ActiveTaskID       string            `json:"activeTaskId,omitempty"`
 	ActiveStage        string            `json:"activeStage,omitempty"`
+	ActiveDaemon       bool              `json:"activeDaemon"`
+	ResumeDaemonID     string            `json:"resumeDaemonId,omitempty"`
 	QueuedTaskIDs      []string          `json:"queuedTaskIds"`
 	TaskStatuses       map[string]string `json:"taskStatuses"` // idle, queued, running, done, paused, error, stopped
 	LastMessage        string            `json:"lastMessage,omitempty"`
@@ -89,6 +91,11 @@ type Hub struct {
 	activeRunID     string
 	activeTaskID    string
 	activeNative    bool
+	activeDaemon    bool
+	resumeDaemonID  string
+	pendingTaskIDs  []string
+	pendingLabel    string
+	pendingDaemon   bool
 	dispatchClaimed bool
 	runTasks        map[string]TaskState
 	activeStage     string
@@ -182,6 +189,22 @@ func (h *Hub) pluginTaskDefaults() map[string]TaskState {
 	return m
 }
 
+func normalizeTaskMode(mode, workflowID, title string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "daemon":
+		return "daemon"
+	case "queue":
+		return "queue"
+	}
+	if workflowID == "1413468a-76c8-40e6-98ee-ed62b0dfc072" ||
+		strings.Contains(title, "常驻后台") ||
+		strings.Contains(title, "后台助手") ||
+		strings.Contains(title, "常驻触发") {
+		return "daemon"
+	}
+	return ""
+}
+
 func (h *Hub) normalizeTask(t TaskState, pluginDefs map[string]TaskState) (TaskState, bool) {
 	t.ID = strings.TrimSpace(t.ID)
 	if t.ID == "" {
@@ -204,6 +227,7 @@ func (h *Hub) normalizeTask(t TaskState, pluginDefs map[string]TaskState) (TaskS
 		if strings.TrimSpace(t.Title) == "" {
 			t.Title = t.WorkflowID
 		}
+		t.Mode = normalizeTaskMode(t.Mode, t.WorkflowID, t.Title)
 		if t.Params == nil {
 			t.Params = map[string]any{}
 		}
@@ -236,9 +260,17 @@ func (h *Hub) normalizeTask(t TaskState, pluginDefs map[string]TaskState) (TaskS
 	if sub == "" {
 		sub = dt.Subtitle
 	}
+	mode := ""
+	switch strings.ToLower(strings.TrimSpace(t.Mode)) {
+	case "daemon":
+		mode = "daemon"
+	case "queue":
+		mode = "queue"
+	}
 	return TaskState{
 		ID:         t.ID,
 		Source:     "plugin",
+		Mode:       mode,
 		PluginTask: schemaKey,
 		Title:      title,
 		Subtitle:   sub,
@@ -421,11 +453,7 @@ func (h *Hub) activeGameLocked() (*GameSpace, bool) {
 	return nil, false
 }
 
-func (h *Hub) findTaskStateLocked(taskID string) (TaskState, bool) {
-	if h.running {
-		task, ok := h.runTasks[taskID]
-		return task, ok
-	}
+func (h *Hub) findConfiguredTaskLocked(taskID string) (TaskState, bool) {
 	if game, ok := h.activeGameLocked(); ok {
 		for _, task := range game.Tasks {
 			if task.ID == taskID {
@@ -434,6 +462,14 @@ func (h *Hub) findTaskStateLocked(taskID string) (TaskState, bool) {
 		}
 	}
 	return TaskState{}, false
+}
+
+func (h *Hub) findTaskStateLocked(taskID string) (TaskState, bool) {
+	if h.running {
+		task, ok := h.runTasks[taskID]
+		return task, ok
+	}
+	return h.findConfiguredTaskLocked(taskID)
 }
 
 func (h *Hub) taskSchemaLocked(pluginTaskID string) (TaskSchema, bool) {
@@ -488,6 +524,8 @@ func (h *Hub) Snapshot() ConsoleSnapshot {
 			ActiveRunID:        h.activeRunID,
 			ActiveTaskID:       h.activeTaskID,
 			ActiveStage:        h.activeStage,
+			ActiveDaemon:       h.activeDaemon,
+			ResumeDaemonID:     h.resumeDaemonID,
 			QueuedTaskIDs:      queued,
 			TaskStatuses:       statuses,
 			LastMessage:        h.lastMessage,
@@ -635,13 +673,14 @@ func (h *Hub) StartTasks(taskIDs []string, label string) error {
 }
 
 func (h *Hub) startTasksLocked(taskIDs []string, label string) error {
-	if h.running {
-		return fmt.Errorf("当前队列正在运行")
-	}
+	return h.startTasksWithModeLocked(taskIDs, label, false)
+}
+
+func (h *Hub) startTasksWithModeLocked(taskIDs []string, label string, asDaemon bool) error {
 	runTasks := make(map[string]TaskState, len(taskIDs))
 	valid := make([]string, 0, len(taskIDs))
 	for _, id := range taskIDs {
-		if task, ok := h.findTaskStateLocked(id); ok {
+		if task, ok := h.findConfiguredTaskLocked(id); ok {
 			if _, duplicate := runTasks[id]; !duplicate {
 				runTasks[id] = task
 				valid = append(valid, id)
@@ -651,21 +690,83 @@ func (h *Hub) startTasksLocked(taskIDs []string, label string) error {
 	if len(valid) == 0 {
 		return fmt.Errorf("未选择任何可执行任务")
 	}
+
+	if h.running {
+		// ok-ww style preemption: a one-shot queue/task (or switching to another daemon) automatically
+		// yields the currently active resident daemon and resumes it once the queue finishes.
+		if h.activeDaemon {
+			if asDaemon && len(valid) == 1 && h.activeTaskID == valid[0] && !h.stopRequested {
+				return nil
+			}
+			if !asDaemon {
+				h.resumeDaemonID = h.activeTaskID
+			} else {
+				h.resumeDaemonID = ""
+			}
+			h.pendingTaskIDs = append([]string(nil), valid...)
+			h.pendingLabel = label
+			h.pendingDaemon = asDaemon
+			h.stopRequested = true
+			if !h.activeNative && !h.dispatchClaimed {
+				// Nothing claimed it yet; immediately switch over.
+				h.taskStatuses[h.activeTaskID] = "paused"
+				pendingIDs := h.pendingTaskIDs
+				pendingLbl := h.pendingLabel
+				pendingDmn := h.pendingDaemon
+				resumeID := h.resumeDaemonID
+				h.finishLocked()
+				h.resumeDaemonID = resumeID
+				return h.beginTasksNowLocked(pendingIDs, pendingLbl, pendingDmn)
+			}
+			h.activeStage = "正在让出给队列任务"
+			nextTitle := runTasks[valid[0]].Title
+			if nextTitle == "" {
+				nextTitle = valid[0]
+			}
+			h.addLogLocked("info", fmt.Sprintf("已暂让常驻任务「%s」，等待确认后执行「%s」", h.taskTitleLocked(h.activeTaskID), nextTitle))
+			h.wakeLocked()
+			return nil
+		}
+		return fmt.Errorf("当前队列正在运行")
+	}
+
+	return h.beginTasksNowLocked(valid, label, asDaemon)
+}
+
+func (h *Hub) beginTasksNowLocked(valid []string, label string, asDaemon bool) error {
+	runTasks := make(map[string]TaskState, len(valid))
+	filtered := make([]string, 0, len(valid))
+	for _, id := range valid {
+		if task, ok := h.findConfiguredTaskLocked(id); ok {
+			if _, duplicate := runTasks[id]; !duplicate {
+				runTasks[id] = task
+				filtered = append(filtered, id)
+			}
+		}
+	}
+	if len(filtered) == 0 {
+		return fmt.Errorf("未选择任何可执行任务")
+	}
 	h.activeGameID = h.state.ActiveGame
 	h.runTasks = runTasks
 	h.taskStatuses = map[string]string{}
-	for _, id := range valid[1:] {
+	for _, id := range filtered[1:] {
 		h.taskStatuses[id] = "queued"
 	}
 	h.runSeq++
 	h.running = true
 	h.stopRequested = false
-	h.activeTaskID = valid[0]
+	h.activeDaemon = asDaemon
+	h.activeTaskID = filtered[0]
 	h.activeRunID = fmt.Sprintf("run-%s-%d", h.instance, h.runSeq)
 	h.activeStage = "starting"
-	h.queue = valid[1:]
-	h.taskStatuses[valid[0]] = "running"
-	h.addLogLocked("info", fmt.Sprintf("%s：开始执行「%s」（队列共 %d 项）", label, h.taskTitleLocked(valid[0]), len(valid)))
+	h.queue = filtered[1:]
+	h.taskStatuses[filtered[0]] = "running"
+	if asDaemon {
+		h.addLogLocked("info", fmt.Sprintf("常驻后台：已启动「%s」（闲时持续运行，执行队列时自动让出并在完成后恢复）", h.taskTitleLocked(filtered[0])))
+	} else {
+		h.addLogLocked("info", fmt.Sprintf("%s：开始执行「%s」（队列共 %d 项）", label, h.taskTitleLocked(filtered[0]), len(filtered)))
+	}
 	h.launchTaskLocked()
 	h.wakeLocked()
 	return nil
@@ -682,20 +783,70 @@ func (h *Hub) StartAllEnabled() error {
 	}
 	ids := make([]string, 0, len(tasks))
 	for _, t := range tasks {
-		if t.Enabled {
+		if t.Enabled && !t.IsDaemon() {
 			ids = append(ids, t.ID)
 		}
 	}
-	return h.startTasksLocked(ids, "一键顺序启动")
+	return h.startTasksWithModeLocked(ids, "一键顺序启动", false)
 }
 
 func (h *Hub) StartSingle(taskID string) error {
-	return h.StartTasks([]string{taskID}, "单项启动")
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	task, ok := h.findConfiguredTaskLocked(taskID)
+	if !ok {
+		return fmt.Errorf("未找到指定任务")
+	}
+	if task.IsDaemon() {
+		return h.setDaemonLocked(taskID, true)
+	}
+	return h.startTasksWithModeLocked([]string{taskID}, "单项启动", false)
+}
+
+// SetDaemonEnabled turns a resident background task on or off with ok-ww style preempt/auto-resume semantics.
+func (h *Hub) SetDaemonEnabled(taskID string, enabled bool) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.setDaemonLocked(taskID, enabled)
+}
+
+func (h *Hub) setDaemonLocked(taskID string, enabled bool) error {
+	task, ok := h.findConfiguredTaskLocked(taskID)
+	if !ok {
+		return fmt.Errorf("未找到常驻任务")
+	}
+	if !enabled {
+		if h.resumeDaemonID == taskID {
+			h.resumeDaemonID = ""
+			h.addLogLocked("info", fmt.Sprintf("已取消队列完成后恢复常驻任务「%s」", task.Title))
+		}
+		if h.running && h.activeDaemon && h.activeTaskID == taskID {
+			h.stopLocked()
+		}
+		return nil
+	}
+	// Turning daemon ON
+	if h.running && !h.activeDaemon {
+		// One-shot queue is currently running: arm auto-resume when queue completes.
+		h.resumeDaemonID = taskID
+		h.addLogLocked("info", fmt.Sprintf("已预约常驻任务「%s」，当前顺序队列完成后将自动启动", task.Title))
+		h.wakeLocked()
+		return nil
+	}
+	return h.startTasksWithModeLocked([]string{taskID}, "常驻后台", true)
 }
 
 func (h *Hub) Stop() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.stopLocked()
+}
+
+func (h *Hub) stopLocked() {
+	h.pendingTaskIDs = nil
+	h.pendingLabel = ""
+	h.pendingDaemon = false
+	h.resumeDaemonID = ""
 	if !h.running || h.stopRequested {
 		return
 	}
@@ -718,6 +869,7 @@ func (h *Hub) Stop() {
 func (h *Hub) finishLocked() {
 	h.running = false
 	h.stopRequested = false
+	h.activeDaemon = false
 	h.activeRunID = ""
 	h.activeTaskID = ""
 	h.activeStage = ""
@@ -856,10 +1008,41 @@ func (h *Hub) report(runID, status, stage, msg string, native bool) {
 			h.addLogLocked(level, fmt.Sprintf("[%s] 已结束 (%s)", title, status))
 		}
 		if h.stopRequested || status == "stopped" || len(h.queue) == 0 {
+			// 1) If a resident daemon just finished yielding for pending one-shot tasks (or another daemon), launch them now!
+			if len(h.pendingTaskIDs) > 0 {
+				pendingIDs := h.pendingTaskIDs
+				pendingLbl := h.pendingLabel
+				pendingDmn := h.pendingDaemon
+				resumeID := h.resumeDaemonID
+				h.pendingTaskIDs = nil
+				h.pendingLabel = ""
+				h.pendingDaemon = false
+				h.finishLocked()
+				h.resumeDaemonID = resumeID
+				if err := h.beginTasksNowLocked(pendingIDs, pendingLbl, pendingDmn); err != nil {
+					h.addLogLocked("error", "切入队列任务失败："+err.Error())
+				}
+				h.wakeLocked()
+				return
+			}
+
+			wasDaemon := h.activeDaemon
 			completed := !h.stopRequested && len(h.queue) == 0 && status == "done"
+			resumeID := h.resumeDaemonID
+			shouldResume := !wasDaemon && !h.stopRequested && status != "stopped" && resumeID != ""
 			h.finishLocked()
-			if completed {
+			if completed && !wasDaemon {
 				h.addLogLocked("info", "队列全部任务执行完成")
+			}
+			// 2) Auto-resume resident daemon after one-shot queue completes (ok-ww style)
+			if shouldResume {
+				h.resumeDaemonID = ""
+				if _, ok := h.findTaskStateLocked(resumeID); ok {
+					h.addLogLocked("info", fmt.Sprintf("队列已结束，自动恢复常驻后台任务「%s」", h.taskTitleLocked(resumeID)))
+					if err := h.beginTasksNowLocked([]string{resumeID}, "常驻后台", true); err != nil {
+						h.addLogLocked("error", "恢复常驻任务失败："+err.Error())
+					}
+				}
 			}
 		} else {
 			nextID := h.queue[0]
@@ -960,6 +1143,21 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 			return
 		}
 		if err := h.StartSingle(strings.TrimSpace(req.TaskID)); err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+	mux.HandleFunc("POST /api/console/daemon/toggle", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			TaskID  string `json:"taskId"`
+			Enabled bool   `json:"enabled"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || strings.TrimSpace(req.TaskID) == "" {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "taskId required"})
+			return
+		}
+		if err := h.SetDaemonEnabled(strings.TrimSpace(req.TaskID), req.Enabled); err != nil {
 			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
