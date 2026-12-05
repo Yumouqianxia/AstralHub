@@ -1,0 +1,1084 @@
+package console
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"astralhub.local/astralhub/internal/config"
+)
+
+//go:embed web/*
+var webFS embed.FS
+
+type LogEntry struct {
+	ID    uint64 `json:"id"`
+	Time  string `json:"time"`
+	Level string `json:"level"`
+	Text  string `json:"text"`
+}
+
+type DispatchCommand struct {
+	Active        bool           `json:"active"`
+	StopRequested bool           `json:"stopRequested,omitempty"`
+	RunID         string         `json:"runId,omitempty"`
+	TaskID        string         `json:"taskId,omitempty"`
+	Kind          string         `json:"kind,omitempty"`
+	Params        map[string]any `json:"params,omitempty"`
+	Global        GlobalSettings `json:"global"`
+}
+
+type RuntimeStatus struct {
+	EngineConnected    bool              `json:"engineConnected"`
+	DispatchConnected  bool              `json:"dispatchConnected"`
+	CompanionVersion   string            `json:"companionVersion,omitempty"`
+	CompanionReady     bool              `json:"companionReady"`
+	EngineHubConnected bool              `json:"engineHubConnected"`
+	Running            bool              `json:"running"`
+	StopRequested      bool              `json:"stopRequested"`
+	ActiveGameID       string            `json:"activeGameId,omitempty"`
+	ActiveRunID        string            `json:"activeRunId,omitempty"`
+	ActiveTaskID       string            `json:"activeTaskId,omitempty"`
+	ActiveStage        string            `json:"activeStage,omitempty"`
+	QueuedTaskIDs      []string          `json:"queuedTaskIds"`
+	TaskStatuses       map[string]string `json:"taskStatuses"` // idle, queued, running, done, paused, error, stopped
+	LastMessage        string            `json:"lastMessage,omitempty"`
+}
+
+type ConsoleSnapshot struct {
+	Schemas []GameSchema   `json:"schemas"`
+	State   PersistedState `json:"state"`
+	Status  RuntimeStatus  `json:"status"`
+	Logs    []LogEntry     `json:"logs"`
+}
+
+type Hub struct {
+	mu             sync.Mutex
+	statePath      string
+	version        string
+	instance       string
+	companionReady bool
+	companionVer   string
+	engineURL      string
+	engineRestart  func(context.Context) error
+	schemas        []GameSchema
+	state          PersistedState
+	notify         chan struct{}
+	lastEngineSeen time.Time
+
+	running         bool
+	stopRequested   bool
+	runSeq          uint64
+	activeGameID    string
+	activeRunID     string
+	activeTaskID    string
+	activeNative    bool
+	dispatchClaimed bool
+	runTasks        map[string]TaskState
+	activeStage     string
+	queue           []string
+	taskStatuses    map[string]string
+	lastMessage     string
+
+	logs   []LogEntry
+	logSeq uint64
+}
+
+func NewHub(statePath, legacyState, version string) (*Hub, error) {
+	h := &Hub{
+		statePath:    statePath,
+		version:      version,
+		instance:     rand.Text(),
+		schemas:      DefaultSchemas(),
+		notify:       make(chan struct{}),
+		taskStatuses: map[string]string{},
+	}
+	if err := h.loadState(legacyState); err != nil {
+		return nil, err
+	}
+	h.addLogLocked("info", "星枢控台服务已就绪")
+	return h, nil
+}
+
+// SetEngineURL sets the endpoint accepted by the local engine supervisor.
+func (h *Hub) SetEngineURL(u string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.engineURL = strings.TrimRight(strings.TrimSpace(u), "/")
+}
+
+// SetEngineRestart registers a callback used to restart the managed Yotta engine after plugin imports.
+func (h *Hub) SetEngineRestart(fn func(context.Context) error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.engineRestart = fn
+}
+
+func (h *Hub) loadState(legacyState string) error {
+	defaults := DefaultPersistedState()
+	raw, err := os.ReadFile(h.statePath)
+	if errors.Is(err, os.ErrNotExist) {
+		h.state = defaults
+		if legacyState != "" {
+			if gc, err := config.LoadFile(filepath.Join(filepath.Dir(legacyState), "wuwa-global-config.json")); err == nil {
+				h.state.Global.GlobalConfig = gc
+			}
+			old, err := os.ReadFile(legacyState)
+			if err == nil {
+				if err := h.decodeState(old, defaults); err != nil {
+					return fmt.Errorf("迁移旧控台状态 %s：%w", legacyState, err)
+				}
+				h.addLogLocked("info", "已迁移旧控台的游戏空间、任务顺序、勾选和参数")
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+		return h.saveLocked(h.state)
+	}
+	if err != nil {
+		return err
+	}
+	if err := h.decodeState(raw, defaults); err != nil {
+		return fmt.Errorf("读取控台状态 %s：%w", h.statePath, err)
+	}
+	return nil
+}
+
+func (h *Hub) decodeState(raw []byte, defaults PersistedState) error {
+	loaded := PersistedState{Global: defaults.Global}
+	if err := json.Unmarshal(raw, &loaded); err != nil {
+		return err
+	}
+	if loaded.Games != nil {
+		loaded.Tasks = nil
+	}
+	h.state = h.reconcileState(loaded, defaults)
+	return nil
+}
+
+func (h *Hub) pluginTaskDefaults() map[string]TaskState {
+	m := map[string]TaskState{}
+	for _, dt := range DefaultWuWaTasks() {
+		if dt.Source == "plugin" {
+			m[dt.ID] = dt
+		}
+	}
+	return m
+}
+
+func (h *Hub) normalizeTask(t TaskState, pluginDefs map[string]TaskState) (TaskState, bool) {
+	t.ID = strings.TrimSpace(t.ID)
+	if t.ID == "" {
+		return TaskState{}, false
+	}
+	src := strings.TrimSpace(t.Source)
+	if src == "" {
+		if strings.TrimSpace(t.WorkflowID) != "" {
+			src = "workflow"
+		} else {
+			src = "plugin"
+		}
+	}
+	t.Source = src
+	if src == "workflow" {
+		t.WorkflowID = strings.TrimSpace(t.WorkflowID)
+		if t.WorkflowID == "" {
+			return TaskState{}, false
+		}
+		if strings.TrimSpace(t.Title) == "" {
+			t.Title = t.WorkflowID
+		}
+		if t.Params == nil {
+			t.Params = map[string]any{}
+		}
+		return t, true
+	}
+
+	// Plugin task: reconcile against known schema defaults
+	schemaKey := strings.TrimSpace(t.PluginTask)
+	if schemaKey == "" {
+		schemaKey = t.ID
+	}
+	dt, ok := pluginDefs[schemaKey]
+	if !ok {
+		return TaskState{}, false
+	}
+	params := map[string]any{}
+	for k, v := range dt.Params {
+		params[k] = v
+	}
+	for k, v := range t.Params {
+		if _, known := dt.Params[k]; known {
+			params[k] = v
+		}
+	}
+	title := strings.TrimSpace(t.Title)
+	if title == "" {
+		title = dt.Title
+	}
+	sub := strings.TrimSpace(t.Subtitle)
+	if sub == "" {
+		sub = dt.Subtitle
+	}
+	return TaskState{
+		ID:         t.ID,
+		Source:     "plugin",
+		PluginTask: schemaKey,
+		Title:      title,
+		Subtitle:   sub,
+		Enabled:    t.Enabled,
+		Params:     params,
+	}, true
+}
+
+func (h *Hub) reconcileState(in, def PersistedState) PersistedState {
+	pluginDefs := h.pluginTaskDefaults()
+
+	// Legacy migration (v1.5 -> v1.6): old file had Tasks without Games
+	if in.Games == nil && len(in.Tasks) > 0 {
+		var tasks []TaskState
+		seen := map[string]bool{}
+		for _, t := range in.Tasks {
+			nt, ok := h.normalizeTask(t, pluginDefs)
+			if !ok || seen[nt.ID] {
+				continue
+			}
+			seen[nt.ID] = true
+			tasks = append(tasks, nt)
+		}
+		in.Games = []GameSpace{{
+			ID:       "wuwa",
+			Name:     "鸣潮",
+			IconText: "鸣",
+			Subtitle: "Wuthering Waves · 纯后台套件",
+			Tasks:    tasks,
+		}}
+		if in.ActiveGame == "" {
+			in.ActiveGame = "wuwa"
+		}
+	} else {
+		// Modern multi-game state: respect user's exact game list (including empty list or deleted wuwa!)
+		games := make([]GameSpace, 0, len(in.Games))
+		seenGames := map[string]bool{}
+		for _, g := range in.Games {
+			g.ID = strings.TrimSpace(g.ID)
+			if g.ID == "" || seenGames[g.ID] {
+				continue
+			}
+			seenGames[g.ID] = true
+			g.Name = strings.TrimSpace(g.Name)
+			if g.Name == "" {
+				g.Name = g.ID
+			}
+			if strings.TrimSpace(g.IconText) == "" && strings.TrimSpace(g.IconImage) == "" {
+				runes := []rune(g.Name)
+				if len(runes) > 0 {
+					g.IconText = string(runes[0])
+				} else {
+					g.IconText = "?"
+				}
+			}
+			// Guard IconImage size (max 256KB data URL)
+			if len(g.IconImage) > 256*1024 {
+				g.IconImage = ""
+			}
+			normTasks := make([]TaskState, 0, len(g.Tasks))
+			seenT := map[string]bool{}
+			for _, t := range g.Tasks {
+				nt, ok := h.normalizeTask(t, pluginDefs)
+				if !ok || seenT[nt.ID] {
+					continue
+				}
+				seenT[nt.ID] = true
+				normTasks = append(normTasks, nt)
+			}
+			g.Tasks = normTasks
+			games = append(games, g)
+		}
+		in.Games = games
+
+		// Backward-compatibility: if caller mutated only in.Tasks (like legacy unit tests)
+		// while leaving Games untouched with matching activeGame, sync in.Tasks into active game.
+		if len(in.Tasks) > 0 {
+			for i := range in.Games {
+				if in.Games[i].ID == in.ActiveGame {
+					sameOrder := len(in.Tasks) == len(in.Games[i].Tasks)
+					if sameOrder {
+						for j := range in.Tasks {
+							if in.Tasks[j].ID != in.Games[i].Tasks[j].ID || in.Tasks[j].Enabled != in.Games[i].Tasks[j].Enabled {
+								sameOrder = false
+								break
+							}
+						}
+					}
+					if !sameOrder && len(in.Games) == 1 {
+						normTasks := make([]TaskState, 0, len(in.Tasks))
+						seenT := map[string]bool{}
+						for _, t := range in.Tasks {
+							nt, ok := h.normalizeTask(t, pluginDefs)
+							if !ok || seenT[nt.ID] {
+								continue
+							}
+							seenT[nt.ID] = true
+							normTasks = append(normTasks, nt)
+						}
+						in.Games[i].Tasks = normTasks
+					}
+					break
+				}
+			}
+		}
+	}
+
+	// Ensure ActiveGame points to an existing game if any exist
+	foundActive := false
+	for _, g := range in.Games {
+		if g.ID == in.ActiveGame {
+			foundActive = true
+			in.Tasks = g.Tasks
+			break
+		}
+	}
+	if !foundActive {
+		if len(in.Games) > 0 {
+			in.ActiveGame = in.Games[0].ID
+			in.Tasks = in.Games[0].Tasks
+		} else {
+			in.ActiveGame = ""
+			in.Tasks = []TaskState{}
+		}
+	}
+
+	in.Global.GlobalConfig.Normalize()
+	in.Global.TeamOverride = strings.TrimSpace(in.Global.TeamOverride)
+	return in
+}
+
+func (h *Hub) saveLocked(state PersistedState) error {
+	if err := os.MkdirAll(filepath.Dir(h.statePath), 0700); err != nil {
+		return err
+	}
+	raw, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := h.statePath + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, h.statePath)
+}
+
+func (h *Hub) wakeLocked() {
+	close(h.notify)
+	h.notify = make(chan struct{})
+}
+
+func (h *Hub) addLogLocked(level, msg string) {
+	msg = strings.TrimSpace(msg)
+	if msg == "" {
+		return
+	}
+	if level == "" {
+		level = "info"
+	}
+	h.logSeq++
+	h.lastMessage = msg
+	h.logs = append(h.logs, LogEntry{
+		ID:    h.logSeq,
+		Time:  time.Now().Format("15:04:05"),
+		Level: level,
+		Text:  msg,
+	})
+	if len(h.logs) > 300 {
+		h.logs = h.logs[len(h.logs)-300:]
+	}
+	log.Printf("[%s] %s", level, msg)
+}
+
+func (h *Hub) activeGameLocked() (*GameSpace, bool) {
+	for i := range h.state.Games {
+		if h.state.Games[i].ID == h.state.ActiveGame {
+			return &h.state.Games[i], true
+		}
+	}
+	return nil, false
+}
+
+func (h *Hub) findTaskStateLocked(taskID string) (TaskState, bool) {
+	if h.running {
+		task, ok := h.runTasks[taskID]
+		return task, ok
+	}
+	if game, ok := h.activeGameLocked(); ok {
+		for _, task := range game.Tasks {
+			if task.ID == taskID {
+				return task, true
+			}
+		}
+	}
+	return TaskState{}, false
+}
+
+func (h *Hub) taskSchemaLocked(pluginTaskID string) (TaskSchema, bool) {
+	for _, g := range h.schemas {
+		for _, t := range g.Tasks {
+			if t.ID == pluginTaskID {
+				return t, true
+			}
+		}
+	}
+	return TaskSchema{}, false
+}
+
+func (h *Hub) taskTitleLocked(taskID string) string {
+	if ts, ok := h.findTaskStateLocked(taskID); ok {
+		if strings.TrimSpace(ts.Title) != "" {
+			return ts.Title
+		}
+		if sc, ok := h.taskSchemaLocked(ts.PluginTask); ok {
+			return sc.Title
+		}
+	}
+	if sc, ok := h.taskSchemaLocked(taskID); ok {
+		return sc.Title
+	}
+	return taskID
+}
+
+func (h *Hub) Snapshot() ConsoleSnapshot {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	hubOK := h.engineURL != ""
+	dispatchOK := !h.lastEngineSeen.IsZero() && time.Since(h.lastEngineSeen) < 35*time.Second
+	statuses := map[string]string{}
+	for k, v := range h.taskStatuses {
+		statuses[k] = v
+	}
+	queued := append([]string(nil), h.queue...)
+	logs := append([]LogEntry(nil), h.logs...)
+	return ConsoleSnapshot{
+		Schemas: h.schemas,
+		State:   h.state,
+		Status: RuntimeStatus{
+			EngineConnected:    hubOK,
+			DispatchConnected:  dispatchOK && h.companionReady,
+			CompanionReady:     h.companionReady,
+			CompanionVersion:   h.companionVer,
+			EngineHubConnected: hubOK,
+			Running:            h.running,
+			StopRequested:      h.stopRequested,
+			ActiveGameID:       h.activeGameID,
+			ActiveRunID:        h.activeRunID,
+			ActiveTaskID:       h.activeTaskID,
+			ActiveStage:        h.activeStage,
+			QueuedTaskIDs:      queued,
+			TaskStatuses:       statuses,
+			LastMessage:        h.lastMessage,
+		},
+		Logs: logs,
+	}
+}
+
+func (h *Hub) UpdateState(next PersistedState) (ConsoleSnapshot, error) {
+	h.mu.Lock()
+	updated := h.reconcileState(next, DefaultPersistedState())
+	updated.Global.GlobalConfig = h.state.Global.GlobalConfig
+	err := h.saveLocked(updated)
+	if err == nil {
+		h.state = updated
+	}
+	h.mu.Unlock()
+	return h.Snapshot(), err
+}
+
+func (h *Hub) Idle() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return !h.running
+}
+
+func (h *Hub) launchTaskLocked() {
+	ts := h.runTasks[h.activeTaskID]
+	h.activeNative = ts.Source == "workflow"
+	h.dispatchClaimed = false
+	if h.activeNative {
+		go h.runNativeWorkflow(h.activeRunID, ts, h.engineURL)
+	} else {
+		h.activeStage = "等待鸣潮调度"
+	}
+}
+
+func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
+	report := func(status, msg string) { h.report(runID, status, status, msg, true) }
+	if engineURL == "" {
+		report("error", "Yotta 引擎未连接，请在连接设置中重试")
+		return
+	}
+	client := &http.Client{Timeout: 4 * time.Second}
+	payload, _ := json.Marshal(map[string]string{"workflowId": ts.WorkflowID})
+	resp, err := client.Post(engineURL+"/v1/runs/start", "application/json", bytes.NewReader(payload))
+	if err != nil {
+		report("error", "无法连接 Yotta 引擎："+err.Error())
+		return
+	}
+	var start struct {
+		RunID string `json:"runId"`
+		Error string `json:"error"`
+	}
+	_ = json.NewDecoder(resp.Body).Decode(&start)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || start.RunID == "" {
+		if start.Error == "" {
+			if resp.StatusCode == http.StatusOK {
+				start.Error = "Yotta 未创建运行，请检查工作流参数和目标绑定"
+			} else {
+				start.Error = fmt.Sprintf("启动工作流失败 (HTTP %d)", resp.StatusCode)
+			}
+		}
+		report("error", start.Error)
+		return
+	}
+
+	h.mu.Lock()
+	if h.activeRunID == runID {
+		h.activeStage = "running"
+		h.addLogLocked("info", fmt.Sprintf("[%s] 已启动 Yotta 原生工作流（%s）", ts.Title, start.RunID))
+	}
+	h.mu.Unlock()
+
+	path := engineURL + "/v1/runs/" + url.PathEscape(start.RunID)
+	ticker := time.NewTicker(350 * time.Millisecond)
+	defer ticker.Stop()
+	lastResponse := time.Now()
+	var stopSince time.Time
+	cancelAccepted := false
+	for range ticker.C {
+		stopping := h.IsStopRequested(runID)
+		if stopping {
+			if stopSince.IsZero() {
+				stopSince = time.Now()
+			}
+			if !cancelAccepted {
+				if cancel, err := client.Post(path+"/cancel", "application/json", nil); err == nil {
+					cancelAccepted = cancel.StatusCode >= 200 && cancel.StatusCode < 300
+					cancel.Body.Close()
+				}
+			}
+		}
+
+		var state struct {
+			Status       string `json:"status"`
+			JournalCount int    `json:"journalCount"`
+			ErrorCode    string `json:"errorCode"`
+		}
+		if response, err := client.Get(path); err == nil {
+			decoded := json.NewDecoder(response.Body).Decode(&state)
+			response.Body.Close()
+			if response.StatusCode == http.StatusNotFound {
+				report("error", "当前 Yotta 实例没有这次运行的记录")
+				return
+			}
+			if response.StatusCode == http.StatusOK && decoded == nil && state.Status != "" {
+				lastResponse = time.Now()
+				switch state.Status {
+				case "succeeded":
+					report("done", fmt.Sprintf("原生工作流执行完成（%d 条执行事件）", state.JournalCount))
+					return
+				case "failed":
+					report("error", strings.TrimSuffix("原生工作流执行失败："+state.ErrorCode, "："))
+					return
+				case "cancelled", "interrupted":
+					report("stopped", "Yotta 已确认原生工作流中断")
+					return
+				}
+				if state.JournalCount > 0 && !stopping {
+					h.mu.Lock()
+					if h.activeRunID == runID {
+						h.activeStage = fmt.Sprintf("执行事件 %d", state.JournalCount)
+					}
+					h.mu.Unlock()
+				}
+			}
+		}
+		if !stopSince.IsZero() && time.Since(stopSince) > 12*time.Second {
+			report("error", "Yotta 未确认取消，请检查引擎运行记录")
+			return
+		}
+		if time.Since(lastResponse) > 12*time.Second {
+			report("error", "无法读取 Yotta 运行状态")
+			return
+		}
+	}
+}
+
+func (h *Hub) StartTasks(taskIDs []string, label string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.startTasksLocked(taskIDs, label)
+}
+
+func (h *Hub) startTasksLocked(taskIDs []string, label string) error {
+	if h.running {
+		return fmt.Errorf("当前队列正在运行")
+	}
+	runTasks := make(map[string]TaskState, len(taskIDs))
+	valid := make([]string, 0, len(taskIDs))
+	for _, id := range taskIDs {
+		if task, ok := h.findTaskStateLocked(id); ok {
+			if _, duplicate := runTasks[id]; !duplicate {
+				runTasks[id] = task
+				valid = append(valid, id)
+			}
+		}
+	}
+	if len(valid) == 0 {
+		return fmt.Errorf("未选择任何可执行任务")
+	}
+	h.activeGameID = h.state.ActiveGame
+	h.runTasks = runTasks
+	h.taskStatuses = map[string]string{}
+	for _, id := range valid[1:] {
+		h.taskStatuses[id] = "queued"
+	}
+	h.runSeq++
+	h.running = true
+	h.stopRequested = false
+	h.activeTaskID = valid[0]
+	h.activeRunID = fmt.Sprintf("run-%s-%d", h.instance, h.runSeq)
+	h.activeStage = "starting"
+	h.queue = valid[1:]
+	h.taskStatuses[valid[0]] = "running"
+	h.addLogLocked("info", fmt.Sprintf("%s：开始执行「%s」（队列共 %d 项）", label, h.taskTitleLocked(valid[0]), len(valid)))
+	h.launchTaskLocked()
+	h.wakeLocked()
+	return nil
+}
+
+func (h *Hub) StartAllEnabled() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var tasks []TaskState
+	if g, ok := h.activeGameLocked(); ok {
+		tasks = g.Tasks
+	} else {
+		tasks = h.state.Tasks
+	}
+	ids := make([]string, 0, len(tasks))
+	for _, t := range tasks {
+		if t.Enabled {
+			ids = append(ids, t.ID)
+		}
+	}
+	return h.startTasksLocked(ids, "一键顺序启动")
+}
+
+func (h *Hub) StartSingle(taskID string) error {
+	return h.StartTasks([]string{taskID}, "单项启动")
+}
+
+func (h *Hub) Stop() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.running || h.stopRequested {
+		return
+	}
+	h.stopRequested = true
+	for _, qid := range h.queue {
+		h.taskStatuses[qid] = "stopped"
+	}
+	h.queue = nil
+	if !h.activeNative && !h.dispatchClaimed {
+		h.taskStatuses[h.activeTaskID] = "stopped"
+		h.finishLocked()
+		h.addLogLocked("info", "已停止等待中的鸣潮任务")
+	} else {
+		h.activeStage = "正在停止"
+		h.addLogLocked("warn", "已收到停止指令，等待当前执行方确认")
+	}
+	h.wakeLocked()
+}
+
+func (h *Hub) finishLocked() {
+	h.running = false
+	h.stopRequested = false
+	h.activeRunID = ""
+	h.activeTaskID = ""
+	h.activeStage = ""
+	h.activeGameID = ""
+	h.runTasks = nil
+	h.queue = nil
+}
+
+func (h *Hub) ClearLogs() {
+	h.mu.Lock()
+	h.logs = nil
+	h.mu.Unlock()
+}
+
+// PollNext is called by Yotta's resident console-dispatch workflow via long-poll HTTP GET.
+func (h *Hub) PollNext(ctx context.Context, wait time.Duration) DispatchCommand {
+	if wait < 0 {
+		wait = 0
+	}
+	if wait > 15*time.Second {
+		wait = 15 * time.Second
+	}
+	deadline := time.Now().Add(wait)
+
+	for {
+		h.mu.Lock()
+		h.lastEngineSeen = time.Now()
+		if h.running && !h.activeNative && h.stopRequested {
+			h.taskStatuses[h.activeTaskID] = "stopped"
+			h.finishLocked()
+			h.addLogLocked("info", "鸣潮调度已返回，任务已停止")
+			h.mu.Unlock()
+			return DispatchCommand{Active: false, StopRequested: true}
+		}
+
+		if h.running && h.activeTaskID != "" {
+			ts, ok := h.findTaskStateLocked(h.activeTaskID)
+			if ok && ts.Source != "workflow" {
+				if !h.dispatchClaimed {
+					h.activeStage = "已派发"
+					h.dispatchClaimed = true
+				}
+				schemaKey := ts.PluginTask
+				if schemaKey == "" {
+					schemaKey = ts.ID
+				}
+				sc, _ := h.taskSchemaLocked(schemaKey)
+				paramsCopy := map[string]any{}
+				for k, v := range ts.Params {
+					paramsCopy[k] = v
+				}
+				cmd := DispatchCommand{
+					Active:        true,
+					StopRequested: h.stopRequested,
+					RunID:         h.activeRunID,
+					TaskID:        h.activeTaskID,
+					Kind:          sc.Kind,
+					Params:        paramsCopy,
+					Global:        h.state.Global,
+				}
+				h.mu.Unlock()
+				return cmd
+			}
+		}
+		ch := h.notify
+		h.mu.Unlock()
+
+		rem := time.Until(deadline)
+		if rem <= 0 {
+			return DispatchCommand{Active: false}
+		}
+		timer := time.NewTimer(rem)
+		select {
+		case <-ch:
+			timer.Stop()
+		case <-ctx.Done():
+			timer.Stop()
+			return DispatchCommand{Active: false}
+		case <-timer.C:
+			return DispatchCommand{Active: false}
+		}
+	}
+}
+
+func (h *Hub) IsStopRequested(runID string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.running || h.stopRequested {
+		return true
+	}
+	if runID != "" && h.activeRunID != runID {
+		return true
+	}
+	return false
+}
+
+// Report receives a progress update from the resident WuWa dispatch workflow.
+func (h *Hub) Report(runID, status, stage, msg string) {
+	h.report(runID, status, stage, msg, false)
+}
+
+func (h *Hub) report(runID, status, stage, msg string, native bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !h.running || runID == "" || runID != h.activeRunID || native != h.activeNative {
+		return
+	}
+	if !native {
+		h.lastEngineSeen = time.Now()
+		if h.stopRequested && status != "continue" && status != "error" {
+			status, stage = "stopped", "stopped"
+		}
+	}
+	if stage != "" {
+		h.activeStage = stage
+	}
+	title := h.taskTitleLocked(h.activeTaskID)
+	switch status {
+	case "continue":
+		if msg != "" {
+			h.addLogLocked("info", fmt.Sprintf("[%s] %s", title, msg))
+		}
+	case "done", "paused", "error", "stopped":
+		level := "info"
+		if status == "error" {
+			level = "error"
+		} else if status == "paused" || status == "stopped" {
+			level = "warn"
+		}
+		if h.activeTaskID != "" {
+			h.taskStatuses[h.activeTaskID] = status
+		}
+		if msg != "" {
+			h.addLogLocked(level, fmt.Sprintf("[%s] %s (%s)", title, msg, status))
+		} else {
+			h.addLogLocked(level, fmt.Sprintf("[%s] 已结束 (%s)", title, status))
+		}
+		if h.stopRequested || status == "stopped" || len(h.queue) == 0 {
+			completed := !h.stopRequested && len(h.queue) == 0 && status == "done"
+			h.finishLocked()
+			if completed {
+				h.addLogLocked("info", "队列全部任务执行完成")
+			}
+		} else {
+			nextID := h.queue[0]
+			h.queue = h.queue[1:]
+			h.runSeq++
+			h.activeTaskID = nextID
+			h.activeRunID = fmt.Sprintf("run-%s-%d", h.instance, h.runSeq)
+			h.activeStage = "starting"
+			h.taskStatuses[nextID] = "running"
+			h.addLogLocked("info", fmt.Sprintf("自动衔接下一项：「%s」（剩余 %d 项）", h.taskTitleLocked(nextID), len(h.queue)))
+			h.launchTaskLocked()
+		}
+		h.wakeLocked()
+	}
+}
+
+func (h *Hub) proxyEngineJSON(w http.ResponseWriter, method, path string, body io.Reader, timeout time.Duration) {
+	h.mu.Lock()
+	base := h.engineURL
+	h.mu.Unlock()
+	if base == "" {
+		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Yotta 引擎控制服务未配置"})
+		return
+	}
+	req, err := http.NewRequest(method, base+path, body)
+	if err != nil {
+		writeConsoleJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		return
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	client := &http.Client{Timeout: timeout}
+	resp, err := client.Do(req)
+	if err != nil {
+		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "未连接到 Yotta 引擎控制服务 (18767)，请通过星枢启动后台引擎"})
+		return
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(resp.StatusCode)
+	_, _ = w.Write(raw)
+}
+
+func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
+	sub, _ := fs.Sub(webFS, "web")
+	fileSrv := http.FileServer(http.FS(sub))
+	page, pageErr := webFS.ReadFile("web/index.html")
+	if pageErr == nil {
+		page = bytes.Replace(page, []byte("<!-- app-version -->"), []byte("v"+html.EscapeString(h.version)), 1)
+	}
+
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			if pageErr != nil {
+				http.Error(w, "console ui unavailable", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			_, _ = w.Write(page)
+			return
+		}
+		fileSrv.ServeHTTP(w, r)
+	})
+
+	mux.HandleFunc("GET /api/console/snapshot", func(w http.ResponseWriter, _ *http.Request) {
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+	mux.HandleFunc("POST /api/console/state", func(w http.ResponseWriter, r *http.Request) {
+		var next PersistedState
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&next); err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid state: " + err.Error()})
+			return
+		}
+		snap, err := h.UpdateState(next)
+		if err != nil {
+			writeConsoleJSON(w, http.StatusInternalServerError, map[string]string{"error": "保存控台设置失败：" + err.Error()})
+			return
+		}
+		writeConsoleJSON(w, http.StatusOK, snap)
+	})
+	mux.HandleFunc("POST /api/console/start-all", func(w http.ResponseWriter, _ *http.Request) {
+		if err := h.StartAllEnabled(); err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+	mux.HandleFunc("POST /api/console/start-single", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			TaskID string `json:"taskId"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || strings.TrimSpace(req.TaskID) == "" {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "taskId required"})
+			return
+		}
+		if err := h.StartSingle(strings.TrimSpace(req.TaskID)); err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+	mux.HandleFunc("POST /api/console/stop", func(w http.ResponseWriter, _ *http.Request) {
+		h.Stop()
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+	mux.HandleFunc("POST /api/console/clear-logs", func(w http.ResponseWriter, _ *http.Request) {
+		h.ClearLogs()
+		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
+	})
+
+	// Yotta local resource discovery & import proxies (talks to Yotta.CLI serve-engine on 127.0.0.1:18767)
+	mux.HandleFunc("GET /api/console/yotta/catalog", func(w http.ResponseWriter, _ *http.Request) {
+		h.mu.Lock()
+		base := h.engineURL
+		h.mu.Unlock()
+		client := &http.Client{Timeout: 3 * time.Second}
+		res := map[string]any{
+			"connected": false,
+			"workflows": []any{},
+			"plugins":   []any{},
+		}
+		if base != "" {
+			if r1, err := client.Get(base + "/v1/workflows"); err == nil {
+				defer r1.Body.Close()
+				if r1.StatusCode == http.StatusOK {
+					var wfResp struct {
+						Workflows []any `json:"workflows"`
+					}
+					if json.NewDecoder(r1.Body).Decode(&wfResp) == nil {
+						res["connected"] = true
+						if wfResp.Workflows != nil {
+							res["workflows"] = wfResp.Workflows
+						}
+					}
+				}
+			}
+			if r2, err := client.Get(base + "/v1/plugins"); err == nil {
+				defer r2.Body.Close()
+				if r2.StatusCode == http.StatusOK {
+					var plgResp struct {
+						Plugins []any `json:"plugins"`
+					}
+					if json.NewDecoder(r2.Body).Decode(&plgResp) == nil && plgResp.Plugins != nil {
+						res["plugins"] = plgResp.Plugins
+					}
+				}
+			}
+		}
+		writeConsoleJSON(w, http.StatusOK, res)
+	})
+
+	mux.HandleFunc("GET /api/console/yotta/workflows/{workflowId}/parameters", func(w http.ResponseWriter, r *http.Request) {
+		path := "/v1/workflows/" + url.PathEscape(r.PathValue("workflowId")) + "/parameters"
+		h.proxyEngineJSON(w, http.MethodGet, path, nil, 5*time.Second)
+	})
+	mux.HandleFunc("PATCH /api/console/yotta/workflows/{workflowId}/parameters", func(w http.ResponseWriter, r *http.Request) {
+		path := "/v1/workflows/" + url.PathEscape(r.PathValue("workflowId")) + "/parameters"
+		h.proxyEngineJSON(w, http.MethodPatch, path, http.MaxBytesReader(w, r.Body, 1<<20), 5*time.Second)
+	})
+	mux.HandleFunc("GET /api/console/yotta/plugin-panels", func(w http.ResponseWriter, _ *http.Request) {
+		h.proxyEngineJSON(w, http.MethodGet, "/v1/plugin-panels", nil, 5*time.Second)
+	})
+	mux.HandleFunc("GET /api/console/yotta/plugin-panels/{panelId}", func(w http.ResponseWriter, r *http.Request) {
+		path := "/v1/plugin-panels/" + url.PathEscape(r.PathValue("panelId"))
+		h.proxyEngineJSON(w, http.MethodGet, path, nil, 12*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/yotta/plugin-panels/{panelId}/events", func(w http.ResponseWriter, r *http.Request) {
+		path := "/v1/plugin-panels/" + url.PathEscape(r.PathValue("panelId")) + "/events"
+		h.proxyEngineJSON(w, http.MethodPost, path, http.MaxBytesReader(w, r.Body, 32<<10), 5*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/yotta/import-workflow", func(w http.ResponseWriter, r *http.Request) {
+		h.proxyEngineJSON(w, http.MethodPost, "/v1/workflows/import", http.MaxBytesReader(w, r.Body, 128<<20), 60*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/yotta/import-plugin", func(w http.ResponseWriter, r *http.Request) {
+		h.proxyEngineJSON(w, http.MethodPost, "/v1/plugins/import", http.MaxBytesReader(w, r.Body, 256<<20), 60*time.Second)
+	})
+	mux.HandleFunc("POST /api/console/import-pack", h.handleImportPack)
+
+	// LPAC-safe GET endpoints consumed by node.exe via Yotta network/http-session (1000ms host timeout)
+	mux.HandleFunc("GET /v1/queue/poll", func(w http.ResponseWriter, r *http.Request) {
+		waitDur := time.Duration(0)
+		if s := strings.TrimSpace(r.URL.Query().Get("waitMs")); s != "" {
+			if v, err := strconv.Atoi(s); err == nil && v >= 0 {
+				if v > 700 {
+					v = 700
+				}
+				waitDur = time.Duration(v) * time.Millisecond
+			}
+		} else if s := strings.TrimSpace(r.URL.Query().Get("wait")); s != "" {
+			if v, err := strconv.Atoi(s); err == nil && v > 0 {
+				waitDur = 700 * time.Millisecond
+			}
+		}
+		cmd := h.PollNext(r.Context(), waitDur)
+		writeConsoleJSON(w, http.StatusOK, cmd)
+	})
+	mux.HandleFunc("GET /v1/queue/stop-check", func(w http.ResponseWriter, r *http.Request) {
+		runID := strings.TrimSpace(r.URL.Query().Get("runId"))
+		writeConsoleJSON(w, http.StatusOK, map[string]bool{"stop": h.IsStopRequested(runID)})
+	})
+	mux.HandleFunc("GET /v1/queue/report", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		h.Report(
+			strings.TrimSpace(q.Get("runId")),
+			strings.TrimSpace(q.Get("status")),
+			strings.TrimSpace(q.Get("stage")),
+			strings.TrimSpace(q.Get("msg")),
+		)
+		writeConsoleJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+}
+
+func writeConsoleJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}

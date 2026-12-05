@@ -1,0 +1,2619 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星枢 · AstralHub</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  @property --ring-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+  }
+
+  /* ==================== 1. 主题无关 Tokens ==================== */
+  :root {
+    --font-sans: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Microsoft YaHei UI", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", "Sarasa Mono SC", "Consolas", monospace;
+
+    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+    --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+
+    --r-xs: 4px; --r-sm: 6px; --r-md: 8px;
+    --r-lg: 12px; --r-xl: 14px; --r-pill: 999px;
+
+    --h-header: 48px;
+    --w-rail: 72px;
+    --w-queue: 432px;
+    --h-control-sm: 28px;
+    --h-control: 32px;
+    --h-control-lg: 40px;
+
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+    --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+    --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+
+    --dur-1: 120ms;
+    --dur-2: 180ms;
+    --dur-3: 240ms;
+    --dur-4: 360ms;
+    --dur-breath: 2400ms;
+
+    --z-modal: 150;
+    --z-toast: 220;
+  }
+
+  /* ==================== 2. 暗色模式 · 深海曜石（默认） ==================== */
+  :root, [data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg-0: #06090F;
+    --bg-1: #0A0F18;
+    --bg-2: #0F1622;
+    --bg-3: #131C2B;
+    --bg-4: #182335;
+    --bg-5: #1E2B40;
+    --bg-inset: #0B111B;
+
+    --glass-1: rgba(19, 28, 43, 0.74);
+    --glass-2: rgba(24, 35, 53, 0.92);
+    --glass-header: rgba(15, 22, 34, 0.84);
+    --glass-blur: blur(20px) saturate(140%);
+    --surface-highlight: linear-gradient(180deg, rgba(255,255,255,.045) 0%, rgba(255,255,255,0) 40%);
+    --surface-hover: rgba(148, 190, 220, 0.06);
+    --surface-press: rgba(148, 190, 220, 0.10);
+
+    --line-1: rgba(150, 180, 215, 0.07);
+    --line-2: rgba(150, 180, 215, 0.12);
+    --line-3: rgba(150, 180, 215, 0.22);
+    --line-inner: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --line-accent: rgba(45, 216, 190, 0.45);
+
+    --text-1: #E7EDF5;
+    --text-2: #A3B1C4;
+    --text-3: #6C7B91;
+    --text-4: #465366;
+    --text-on-accent: #032620;
+
+    --jade-300: #6FEBD3;
+    --jade-400: #3FDEC2;
+    --jade-500: #1FCBAE;
+    --jade-600: #14A88F;
+    --accent: var(--jade-500);
+    --accent-hover: var(--jade-400);
+    --accent-soft: rgba(31, 203, 174, 0.11);
+    --accent-soft-2: rgba(31, 203, 174, 0.19);
+    --accent-glow: rgba(31, 203, 174, 0.35);
+    --accent-grad: linear-gradient(135deg, #3FDEC2 0%, #1FCBAE 45%, #11A3A8 100%);
+
+    --gold-300: #FBDD9A;
+    --gold-400: #F2C46D;
+    --gold-soft: rgba(242, 196, 109, 0.13);
+    --gold-bd: rgba(242, 196, 109, 0.32);
+    --gold-glow: rgba(242, 196, 109, 0.42);
+    --core-grad: radial-gradient(circle at 40% 35%, #FFF2CC 0%, #F2C46D 42%, #C98B2B 100%);
+
+    --st-running: #3FDEC2; --st-running-bg: rgba(63,222,194,.12); --st-running-bd: rgba(63,222,194,.35);
+    --st-queued:  #8EA7FF; --st-queued-bg:  rgba(142,167,255,.12); --st-queued-bd:  rgba(142,167,255,.30);
+    --st-done:    #4ADE9A; --st-done-bg:    rgba(74,222,154,.10);  --st-done-bd:    rgba(74,222,154,.28);
+    --st-paused:  #F5B84C; --st-paused-bg:  rgba(245,184,76,.12);  --st-paused-bd:  rgba(245,184,76,.30);
+    --st-error:   #FF6B7A; --st-error-bg:   rgba(255,107,122,.12); --st-error-bd:   rgba(255,107,122,.35);
+    --st-stopped: #94A3B8; --st-stopped-bg: rgba(148,163,184,.11); --st-stopped-bd: rgba(148,163,184,.25);
+
+    --eng-online: #34D399; --eng-online-bg: rgba(52,211,153,.10); --eng-online-bd: rgba(52,211,153,.28);
+    --eng-standby: #FBBF24; --eng-standby-bg: rgba(251,191,36,.10); --eng-standby-bd: rgba(251,191,36,.28);
+    --eng-offline: #F87171; --eng-offline-bg: rgba(248,113,113,.10); --eng-offline-bd: rgba(248,113,113,.30);
+
+    --log-bg: #070B12; --log-bar: #0B111B; --log-line: rgba(150,180,215,.06);
+    --log-time: #4F5E74; --log-text: #C6D2E1; --log-info: #6FEBD3;
+    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-tag: #F2C46D;
+    --log-select: rgba(31,203,174,.22);
+
+    --shadow-1: 0 1px 2px rgba(0,0,0,.35);
+    --shadow-2: 0 4px 12px rgba(0,0,0,.30), 0 1px 2px rgba(0,0,0,.30);
+    --shadow-3: 0 16px 40px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.35);
+    --glow-accent: 0 0 0 1px var(--line-accent), 0 0 16px -2px var(--accent-glow);
+    --glow-gold: 0 0 12px -2px var(--gold-glow);
+    --focus-ring: 0 0 0 2px var(--bg-3), 0 0 0 4px rgba(63,222,194,.52);
+
+    --ambient:
+      radial-gradient(620px 380px at 12% -10%, rgba(31,203,174,.11), transparent 70%),
+      radial-gradient(520px 320px at 105% 110%, rgba(242,196,109,.065), transparent 70%),
+      radial-gradient(820px 500px at 60% 42%, rgba(40,70,120,.11), transparent 70%),
+      var(--bg-1);
+
+    --scroll-thumb: rgba(150,180,215,.22);
+    --scroll-thumb-hover: rgba(150,180,215,.40);
+    --stardust-opacity: 0.35;
+    --backdrop: rgba(4, 8, 16, 0.62);
+  }
+
+  /* ==================== 3. 亮色模式 · 晨雾瓷白 ==================== */
+  [data-theme="light"] {
+    color-scheme: light;
+
+    --bg-0: #DCE2EA; --bg-1: #EEF2F6; --bg-2: #F4F6F9;
+    --bg-3: #FAFBFC; --bg-4: #FFFFFF; --bg-5: #F3F6F9; --bg-inset: #F0F3F7;
+
+    --glass-1: rgba(255, 255, 255, 0.80);
+    --glass-2: rgba(255, 255, 255, 0.96);
+    --glass-header: rgba(244, 246, 249, 0.88);
+    --glass-blur: blur(20px) saturate(160%);
+    --surface-highlight: linear-gradient(180deg, rgba(255,255,255,.92) 0%, rgba(255,255,255,0) 40%);
+    --surface-hover: rgba(20, 40, 70, 0.04);
+    --surface-press: rgba(20, 40, 70, 0.07);
+
+    --line-1: rgba(20, 40, 70, 0.07);
+    --line-2: rgba(20, 40, 70, 0.11);
+    --line-3: rgba(20, 40, 70, 0.19);
+    --line-inner: inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    --line-accent: rgba(13, 158, 134, 0.45);
+
+    --text-1: #0F1928; --text-2: #475569; --text-3: #7A8799; --text-4: #B0BAC7;
+    --text-on-accent: #FFFFFF;
+
+    --jade-300: #5FD9C2; --jade-400: #1FBFA3; --jade-500: #0D9E86; --jade-600: #0A8571;
+    --accent: var(--jade-500); --accent-hover: var(--jade-600);
+    --accent-soft: rgba(13, 158, 134, 0.08); --accent-soft-2: rgba(13, 158, 134, 0.14);
+    --accent-glow: rgba(13, 158, 134, 0.25);
+    --accent-grad: linear-gradient(135deg, #1FBFA3 0%, #0D9E86 52%, #0B8394 100%);
+
+    --gold-300: #E9C27A; --gold-400: #C8952E;
+    --gold-soft: rgba(200, 149, 46, 0.11); --gold-bd: rgba(200, 149, 46, 0.30);
+    --gold-glow: rgba(200, 149, 46, 0.30);
+    --core-grad: radial-gradient(circle at 40% 35%, #FFF4D6 0%, #E9B654 45%, #B07A1E 100%);
+
+    --st-running: #0D9E86; --st-running-bg: rgba(13,158,134,.10); --st-running-bd: rgba(13,158,134,.30);
+    --st-queued:  #4F6BEA; --st-queued-bg:  rgba(79,107,234,.09); --st-queued-bd:  rgba(79,107,234,.25);
+    --st-done:    #16A34A; --st-done-bg:    rgba(22,163,74,.09);  --st-done-bd:    rgba(22,163,74,.25);
+    --st-paused:  #C27C0E; --st-paused-bg:  rgba(194,124,14,.10); --st-paused-bd:  rgba(194,124,14,.28);
+    --st-error:   #DC3545; --st-error-bg:   rgba(220,53,69,.09);  --st-error-bd:   rgba(220,53,69,.28);
+    --st-stopped: #64748B; --st-stopped-bg: rgba(100,116,139,.10); --st-stopped-bd: rgba(100,116,139,.24);
+
+    --eng-online: #16A34A; --eng-online-bg: rgba(22,163,74,.10); --eng-online-bd: rgba(22,163,74,.28);
+    --eng-standby: #C27C0E; --eng-standby-bg: rgba(194,124,14,.10); --eng-standby-bd: rgba(194,124,14,.28);
+    --eng-offline: #DC2626; --eng-offline-bg: rgba(220,38,38,.09); --eng-offline-bd: rgba(220,38,38,.28);
+
+    --log-bg: #F6F8FB; --log-bar: #EDF1F6; --log-line: rgba(20,40,70,.05);
+    --log-time: #94A0B2; --log-text: #1E293B; --log-info: #0A8571;
+    --log-warn: #B26F00; --log-error: #CC2E3F; --log-tag: #A87A1F;
+    --log-select: rgba(13,158,134,.16);
+
+    --shadow-1: 0 1px 2px rgba(30,50,80,.06);
+    --shadow-2: 0 4px 12px rgba(30,50,80,.07), 0 1px 2px rgba(30,50,80,.05);
+    --shadow-3: 0 16px 40px rgba(30,50,80,.18), 0 2px 6px rgba(30,50,80,.08);
+    --glow-accent: 0 0 0 1px var(--line-accent), 0 4px 14px -4px var(--accent-glow);
+    --glow-gold: 0 2px 10px -2px var(--gold-glow);
+    --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(13,158,134,.45);
+
+    --ambient:
+      radial-gradient(600px 360px at 10% -10%, rgba(13,158,134,.08), transparent 70%),
+      radial-gradient(520px 320px at 105% 110%, rgba(200,149,46,.06), transparent 70%),
+      var(--bg-1);
+
+    --scroll-thumb: rgba(20,40,70,.24);
+    --scroll-thumb-hover: rgba(20,40,70,.44);
+    --stardust-opacity: 0;
+    --backdrop: rgba(15, 25, 40, 0.38);
+  }
+
+  .log-terminal.force-dark {
+    --log-bg: #070B12; --log-bar: #0B111B; --log-line: rgba(150,180,215,.06);
+    --log-time: #4F5E74; --log-text: #C6D2E1; --log-info: #6FEBD3;
+    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-tag: #F2C46D;
+    --log-select: rgba(31,203,174,.22);
+    border-color: rgba(150,180,215,.16);
+  }
+
+  /* ==================== 4. 基础重置 ==================== */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; width: 100%; overflow: hidden; }
+  body {
+    font-family: var(--font-sans); font-size: 13px; line-height: 20px;
+    color: var(--text-1); background: var(--ambient);
+    position: relative; user-select: none; -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    opacity: var(--stardust-opacity);
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,.35), transparent 60%),
+      radial-gradient(1px 1px at 70% 80%, rgba(255,255,255,.25), transparent 60%),
+      radial-gradient(1px 1px at 85% 15%, rgba(242,196,109,.35), transparent 60%);
+    background-size: 240px 240px, 320px 320px, 400px 400px;
+    z-index: 0;
+  }
+  .tnum { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+  :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scroll-thumb); border-radius: 999px;
+    border: 2px solid transparent; background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  *:hover::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb-hover); }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+  ::-webkit-scrollbar-corner { background: transparent; }
+
+  /* ==================== 5. 网格布局 ==================== */
+  .app {
+    position: relative; z-index: 1;
+    display: grid; grid-template-rows: var(--h-header) 1fr;
+    width: 100vw; height: 100vh; min-width: 960px; min-height: 580px;
+  }
+  .app-body { display: grid; grid-template-columns: var(--w-rail) 1fr; min-height: 0; }
+  .workspace-grid {
+    display: grid; grid-template-columns: minmax(386px, var(--w-queue)) 1fr;
+    gap: var(--sp-3); padding: var(--sp-3); min-height: 0; min-width: 0;
+  }
+  .panel {
+    background: var(--surface-highlight), var(--glass-1);
+    backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--line-2); box-shadow: var(--line-inner), var(--shadow-2);
+    border-radius: var(--r-lg);
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden;
+  }
+
+  /* ==================== 6. Header (48px) ==================== */
+  .header {
+    height: var(--h-header); background: var(--glass-header);
+    backdrop-filter: var(--glass-blur); border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px;
+  }
+  .header-left, .header-right { display: flex; align-items: center; gap: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-logo { width: 28px; height: 28px; flex-shrink: 0; display: block; }
+  .brand-logo .orbit-ring { transform-origin: 32px 32px; transition: transform 600ms var(--ease-out); }
+  .brand:hover .brand-logo .orbit-ring-1 { transform: rotate(-9deg); }
+  .brand:hover .brand-logo .orbit-ring-2 { transform: rotate(45deg); }
+  .brand:hover .brand-logo .star-core { filter: drop-shadow(0 0 4px var(--gold-400)); }
+  .brand-title { display: inline-flex; align-items: baseline; gap: 6px; }
+  .brand-cn { font-size: 17px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-1); }
+  .brand-dot { color: var(--gold-400); font-weight: 700; font-size: 16px; }
+  .brand-en { font-size: 13px; font-weight: 500; letter-spacing: 0.06em; color: var(--text-2); }
+  .brand-sep { width: 1px; height: 14px; background: var(--line-2); margin: 0 2px; }
+  .brand-sub { font-size: 11px; font-weight: 500; letter-spacing: 0.04em; color: var(--text-3); }
+
+  .save-indicator {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-3);
+    padding: 0 6px; transition: color var(--dur-3);
+  }
+  .save-indicator.saving { color: var(--gold-400); }
+  .save-indicator.just-saved { color: var(--text-2); }
+  .save-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-400); box-shadow: var(--glow-gold); display: none; }
+  .save-indicator.saving .save-dot { display: inline-block; }
+  .save-check { width: 13px; height: 13px; color: var(--gold-400); display: none; }
+  .save-indicator.saved .save-check { display: inline-block; }
+
+  .engine-pill {
+    height: 26px; padding: 0 10px 0 9px; border-radius: var(--r-pill);
+    display: inline-flex; align-items: center; gap: 7px; font-size: 11px; font-weight: 500;
+    border: 1px solid var(--eng-standby-bd); background: var(--eng-standby-bg); color: var(--eng-standby);
+    transition: all var(--dur-2); cursor: pointer; font-family: inherit;
+  }
+  .engine-pill:hover { filter: brightness(1.08); }
+  .connection-form label { display: grid; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+  .connection-form .ctrl-input { width: 100%; box-sizing: border-box; }
+  .status-strip {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  }
+  .status-chip {
+    padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--bg-4);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .status-chip-k { font-size: 11px; color: var(--text-3); }
+  .status-chip-v { font-size: 12px; font-weight: 600; color: var(--text-2); display: inline-flex; align-items: center; gap: 6px; }
+  .status-chip-v .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); flex-shrink: 0; }
+  .status-chip.ok .status-chip-v { color: var(--eng-online); }
+  .status-chip.ok .dot { background: var(--eng-online); box-shadow: 0 0 6px var(--eng-online); }
+  .status-chip.warn .status-chip-v { color: var(--eng-standby); }
+  .status-chip.warn .dot { background: var(--eng-standby); }
+  .status-chip.off .status-chip-v { color: var(--eng-offline); }
+  .status-chip.off .dot { background: var(--eng-offline); }
+  .engine-pill.online { border-color: var(--eng-online-bd); background: var(--eng-online-bg); color: var(--eng-online); }
+  .engine-pill.offline { border-color: var(--eng-offline-bd); background: var(--eng-offline-bg); color: var(--eng-offline); }
+  .engine-dot-wrap { position: relative; width: 8px; height: 8px; display: inline-flex; align-items: center; justify-content: center; }
+  .engine-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .engine-pill.online .engine-dot-wrap::after {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    border: 1.5px solid currentColor; animation: radar-ripple 2s var(--ease-out) infinite;
+  }
+  .engine-pill.standby .engine-dot { animation: slow-breath 3s var(--ease-in-out) infinite; }
+  @keyframes radar-ripple { 0% { transform: scale(1); opacity: .65; } 100% { transform: scale(2.35); opacity: 0; } }
+  @keyframes slow-breath { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+
+  .header-divider { width: 1px; height: 18px; background: var(--line-2); margin: 0 2px; }
+  .icon-btn {
+    width: 28px; height: 28px; border-radius: var(--r-sm); border: 1px solid transparent;
+    background: transparent; color: var(--text-2);
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    transition: all var(--dur-1);
+  }
+  .icon-btn:hover { background: var(--surface-hover); color: var(--text-1); border-color: var(--line-1); }
+  .icon-btn:active { background: var(--surface-press); transform: translateY(1px); }
+  .icon-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--line-accent); }
+  .icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ==================== 7. Game Rail (72px) ==================== */
+  .rail {
+    background: var(--bg-2); border-right: 1px solid var(--line-1);
+    display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 12px 0; min-height: 0;
+  }
+  .rail-scroll {
+    flex: 1; width: 100%; overflow-y: auto; overflow-x: hidden;
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    padding: 2px 0 12px;
+  }
+  .rail-item {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    width: 100%; flex-shrink: 0; cursor: pointer; background: none; border: none; color: inherit; font-family: inherit;
+    padding: 0 4px;
+  }
+  .rail-item::before {
+    content: ""; position: absolute; left: 0; top: 12px; width: 3px; height: 0;
+    border-radius: 0 3px 3px 0; background: var(--accent-grad);
+    transition: height var(--dur-3) var(--ease-out), opacity var(--dur-3); opacity: 0;
+  }
+  .rail-item.active::before { height: 20px; opacity: 1; }
+  .rail-tile {
+    position: relative; width: 44px; height: 44px; border-radius: var(--r-xl);
+    background: var(--bg-4); border: 1px solid var(--line-2);
+    box-shadow: var(--line-inner), var(--shadow-1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; font-weight: 600; color: var(--text-2);
+    transition: all var(--dur-2) var(--ease-out); overflow: visible;
+  }
+  .rail-tile img {
+    width: 100%; height: 100%; object-fit: cover; border-radius: calc(var(--r-xl) - 1px); display: block;
+  }
+  .rail-item:hover .rail-tile { background: var(--bg-5); color: var(--text-1); transform: translateY(-1px); }
+  .rail-item.active .rail-tile {
+    background: var(--accent-soft-2); border-color: var(--line-accent);
+    color: var(--accent); box-shadow: var(--line-inner), var(--glow-accent);
+  }
+  .rail-gold-core {
+    position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%;
+    background: var(--core-grad); box-shadow: var(--glow-gold); display: none; z-index: 2;
+  }
+  .rail-item.active .rail-gold-core { display: block; }
+  .rail-run-dot {
+    position: absolute; bottom: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg-2); display: none; z-index: 2;
+    animation: slow-breath 1.6s var(--ease-in-out) infinite;
+  }
+  .rail-item.running .rail-run-dot { display: block; }
+  .rail-label {
+    font-size: 11px; line-height: 15px; font-weight: 500; color: var(--text-3);
+    max-width: 62px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: color var(--dur-1);
+  }
+  .rail-item.active .rail-label { color: var(--text-1); }
+
+  /* 左侧栏唯一的「+」新增游戏按钮 */
+  .rail-add .rail-tile {
+    background: transparent; border: 1.5px dashed var(--line-3); box-shadow: none;
+    color: var(--text-3); font-size: 20px; font-weight: 400;
+  }
+  .rail-add:hover .rail-tile {
+    border-color: var(--line-accent); background: var(--accent-soft); color: var(--accent);
+  }
+  .rail-footer { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line-1); width: 48px; }
+  .rail-ver { font-family: var(--font-mono); font-size: 10px; color: var(--text-4); }
+
+  /* ==================== 8. 中栏 · 任务编排队列 ==================== */
+  .pane-header {
+    height: 52px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .pane-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .pane-title { font-size: 15px; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .count-chip {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 500; padding: 1px 7px;
+    border-radius: var(--r-pill); background: var(--bg-inset); border: 1px solid var(--line-1); color: var(--text-3); flex-shrink: 0;
+  }
+  .count-chip strong { color: var(--gold-400); font-weight: 600; }
+  .pane-head-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+  .btn-ghost-sm {
+    height: var(--h-control-sm); padding: 0 9px; border-radius: var(--r-sm);
+    border: 1px solid transparent; background: transparent; color: var(--text-2);
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: all var(--dur-1);
+  }
+  .btn-ghost-sm:hover { background: var(--surface-hover); color: var(--text-1); border-color: var(--line-1); }
+  .btn-accent-sm {
+    height: var(--h-control-sm); padding: 0 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-accent); background: var(--accent-soft); color: var(--accent);
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 4px; cursor: pointer; transition: all var(--dur-1);
+  }
+  .btn-accent-sm:hover { background: var(--accent); color: var(--text-on-accent); box-shadow: var(--glow-accent); }
+
+  .task-list-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+  .task-list {
+    height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 10px 8px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    mask-image: linear-gradient(to bottom, transparent 0px, #000 8px, #000 calc(100% - 12px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 8px, #000 calc(100% - 12px), transparent 100%);
+  }
+
+  .empty-state {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px; padding: 24px; text-align: center; color: var(--text-3);
+  }
+  .empty-state p { font-size: 12.5px; max-width: 240px; line-height: 19px; }
+
+  .task-card {
+    position: relative; min-height: 64px; flex-shrink: 0; padding: 8px 10px 8px 6px; border-radius: var(--r-md);
+    background: var(--bg-4); border: 1px solid var(--line-1); box-shadow: var(--line-inner);
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    transition: background var(--dur-1), border-color var(--dur-2), box-shadow var(--dur-2), opacity var(--dur-2);
+    overflow: hidden;
+  }
+  .task-card:hover { background: var(--bg-5); border-color: var(--line-2); }
+  .task-card.unchecked:not(.selected):not(.running) { opacity: 0.76; }
+  .task-card.unchecked .task-title { color: var(--text-2); }
+  .task-card.selected {
+    background: linear-gradient(90deg, var(--accent-soft) 0%, transparent 65%), var(--bg-4);
+    border-color: var(--line-accent); box-shadow: var(--line-inner), inset 2.5px 0 0 var(--accent);
+  }
+  .task-card.done .task-title { color: var(--text-2); }
+  .task-card.error { border-color: var(--st-error-bd); box-shadow: var(--line-inner), inset 2.5px 0 0 var(--st-error); }
+  .task-card.dragging { opacity: 0.45; transform: scale(1.015); border-color: var(--line-accent); box-shadow: var(--shadow-3); }
+  .task-card.drag-over-top { box-shadow: inset 0 2px 0 var(--accent), var(--line-inner); }
+  .task-card.drag-over-bottom { box-shadow: inset 0 -2px 0 var(--accent), var(--line-inner); }
+
+  .task-card.running {
+    opacity: 1; border: 1px solid transparent;
+    background:
+      linear-gradient(var(--bg-4), var(--bg-4)) padding-box,
+      conic-gradient(from var(--ring-angle), transparent 0deg 235deg, var(--jade-400) 295deg, var(--gold-400) 330deg, transparent 360deg) border-box;
+    animation: ring-spin 3.6s linear infinite, card-breath var(--dur-breath) var(--ease-in-out) infinite;
+  }
+  @keyframes ring-spin { to { --ring-angle: 360deg; } }
+  @keyframes card-breath {
+    0%, 100% { box-shadow: var(--line-inner), 0 0 0 0 transparent; }
+    50%      { box-shadow: var(--line-inner), 0 0 18px -4px var(--accent-glow); }
+  }
+  .task-progress {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+    background: rgba(31, 203, 174, 0.14); overflow: hidden; display: none;
+  }
+  .task-card.running .task-progress { display: block; }
+  .task-progress::after {
+    content: ""; position: absolute; top: 0; bottom: 0; width: 42%;
+    background: var(--accent-grad); border-radius: 2px;
+    animation: progress-shuttle 1.6s var(--ease-in-out) infinite;
+  }
+  @keyframes progress-shuttle { 0% { left: -42%; } 50% { left: 58%; } 100% { left: 104%; } }
+
+  .drag-handle {
+    width: 16px; height: 28px; display: inline-flex; align-items: center; justify-content: center;
+    color: var(--text-4); cursor: grab; flex-shrink: 0;
+  }
+  .task-card:hover .drag-handle { color: var(--text-3); }
+  .drag-handle svg { width: 12px; height: 16px; fill: currentColor; }
+
+  .check-wrap { position: relative; width: 20px; height: 20px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .check-wrap input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 2; }
+  .check-btn {
+    width: 24px; height: 24px; padding: 0; border: none; background: transparent;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; border-radius: var(--r-sm);
+  }
+  .check-btn:hover .check-box { border-color: var(--accent); }
+  .check-box {
+    width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line-3);
+    background: var(--bg-inset); display: inline-flex; align-items: center; justify-content: center;
+    transition: background var(--dur-2), border-color var(--dur-2); pointer-events: none;
+  }
+  .check-box svg { width: 11px; height: 11px; fill: none; stroke: var(--text-on-accent); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+  .check-box path { stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset 180ms var(--ease-out); }
+  .check-wrap input:checked + .check-box,
+  .check-btn.checked .check-box { background: var(--accent); border-color: var(--accent); }
+  .check-wrap input:checked + .check-box path,
+  .check-btn.checked .check-box path { stroke-dashoffset: 0; }
+
+  .task-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .task-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .task-title { font-size: 13px; line-height: 19px; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-sub { font-size: 12px; line-height: 17px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .src-tag {
+    height: 18px; padding: 0 6px; border-radius: var(--r-xs); font-size: 10px; font-weight: 600;
+    background: var(--gold-soft); border: 1px solid var(--gold-bd); color: var(--gold-400);
+    display: inline-flex; align-items: center; flex-shrink: 0; letter-spacing: 0.02em;
+  }
+  .st-badge {
+    height: 20px; padding: 0 7px; border-radius: var(--r-pill); font-size: 11px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; border: 1px solid transparent;
+  }
+  .st-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .st-running { background: var(--st-running-bg); color: var(--st-running); border-color: var(--st-running-bd); }
+  .st-running .st-dot { animation: slow-breath 1.4s infinite; }
+  .st-queued  { background: var(--st-queued-bg);  color: var(--st-queued);  border-color: var(--st-queued-bd); }
+  .st-done    { background: var(--st-done-bg);    color: var(--st-done);    border-color: var(--st-done-bd); }
+  .st-paused  { background: var(--st-paused-bg);  color: var(--st-paused);  border-color: var(--st-paused-bd); }
+  .st-error   { background: var(--st-error-bg);   color: var(--st-error);   border-color: var(--st-error-bd); }
+  .st-stopped { background: var(--st-stopped-bg); color: var(--st-stopped); border-color: var(--st-stopped-bd); }
+
+  .btn-single {
+    width: 28px; height: 28px; border-radius: var(--r-md); border: 1px solid var(--line-2);
+    background: transparent; color: var(--text-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; opacity: 0.65; transition: all var(--dur-1);
+  }
+  .task-card:hover .btn-single { opacity: 1; border-color: var(--line-accent); background: var(--accent-soft); color: var(--accent); }
+  .btn-single:hover { opacity: 1 !important; background: var(--accent) !important; border-color: var(--accent) !important; color: var(--text-on-accent) !important; transform: scale(1.06); box-shadow: var(--glow-accent); }
+  .btn-single.is-running { opacity: 1; border-color: var(--st-error-bd); background: var(--st-error-bg); color: var(--st-error); }
+  .btn-single.is-running:hover { background: var(--st-error) !important; border-color: var(--st-error) !important; color: #fff !important; box-shadow: none; }
+  .btn-single svg { width: 11px; height: 11px; fill: currentColor; }
+
+  .queue-footer {
+    padding: 12px 12px 14px; border-top: 1px solid var(--line-1); background: var(--glass-2);
+    display: flex; flex-direction: column; gap: 8px; flex-shrink: 0;
+  }
+  .queue-meta-bar { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-3); padding: 0 2px; }
+  .queue-meta-bar strong { color: var(--text-1); font-weight: 600; }
+  .queue-actions { display: flex; gap: 8px; align-items: center; }
+
+  .btn-primary {
+    position: relative; flex: 1; height: var(--h-control-lg); padding: 0 16px; border-radius: var(--r-md); border: none;
+    background: var(--accent-grad); color: var(--text-on-accent); font-family: inherit; font-size: 13.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.26), 0 6px 16px -6px var(--accent-glow);
+    transition: filter var(--dur-1), transform var(--dur-1), box-shadow var(--dur-2);
+  }
+  .btn-primary::after {
+    content: ""; position: absolute; top: 0; left: 12%; width: 44%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 226, 160, 0.72), transparent); pointer-events: none;
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.06); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 8px 22px -6px var(--accent-glow); }
+  .btn-primary:active:not(:disabled) { transform: translateY(1px); }
+  .btn-primary.running-state { background: var(--accent-soft-2); color: var(--accent); border: 1px solid var(--line-accent); box-shadow: none; cursor: default; }
+  .btn-primary.running-state::after { display: none; }
+  .btn-primary:disabled:not(.running-state) { background: var(--bg-5); color: var(--text-4); box-shadow: none; cursor: not-allowed; }
+  .spinner { width: 14px; height: 14px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .btn-danger {
+    width: 88px; height: var(--h-control-lg); border-radius: var(--r-md);
+    border: 1px solid var(--st-error-bd); background: var(--st-error-bg); color: var(--st-error);
+    font-family: inherit; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; flex-shrink: 0;
+    transition: all var(--dur-1);
+  }
+  .btn-danger:hover:not(:disabled) { background: var(--st-error); border-color: var(--st-error); color: #fff; }
+  .btn-danger:disabled { background: transparent; border-color: var(--line-1); color: var(--text-4); cursor: not-allowed; }
+  .stop-sq { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
+
+  /* ==================== 9. 右栏 · 工作区 ==================== */
+  .ws-header {
+    height: 46px; padding: 0 14px; border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+  }
+  .seg-tabs {
+    position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(88px, auto);
+    background: var(--bg-inset); border: 1px solid var(--line-1); border-radius: var(--r-md); padding: 3px; gap: 2px;
+  }
+  .seg-slider {
+    position: absolute; top: 3px; bottom: 3px; left: 3px; border-radius: 6px;
+    background: var(--bg-4); box-shadow: var(--line-inner), var(--shadow-1);
+    transition: transform var(--dur-3) var(--ease-out), width var(--dur-3) var(--ease-out); pointer-events: none;
+  }
+  .seg-tab {
+    position: relative; z-index: 1; height: 28px; padding: 0 14px; border: none; background: transparent;
+    color: var(--text-3); font-family: inherit; font-size: 12.5px; font-weight: 500;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+  }
+  .seg-tab:hover { color: var(--text-2); }
+  .seg-tab.active { color: var(--text-1); font-weight: 600; }
+  .tab-badge {
+    min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill);
+    background: var(--st-error); color: #fff; font-family: var(--font-mono); font-size: 10px; font-weight: 600;
+    display: none; align-items: center; justify-content: center;
+  }
+  .tab-badge.show { display: inline-flex; }
+  .ws-actions { display: flex; align-items: center; gap: 6px; }
+  .btn-danger-sm {
+    height: var(--h-control-sm); padding: 0 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--st-error-bd); background: var(--st-error-bg); color: var(--st-error);
+    font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; transition: all var(--dur-1);
+  }
+  .btn-danger-sm:hover { background: var(--st-error); color: #fff; }
+
+  .ws-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 16px; user-select: text; display: flex; flex-direction: column; gap: 12px; }
+  .ws-body.log-mode { overflow: hidden; padding: 12px; }
+
+  .group-card {
+    flex-shrink: 0;
+    background: var(--bg-4); border: 1px solid var(--line-1);
+    box-shadow: var(--line-inner), var(--shadow-1); border-radius: var(--r-lg); overflow: hidden;
+  }
+  .group-head {
+    min-height: 42px; padding: 10px 16px; border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .group-title-wrap { display: flex; align-items: center; gap: 8px; }
+  .group-icon { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+  .group-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
+  .group-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .overline { font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+
+  .form-row {
+    min-height: 48px; padding: 10px 16px; border-bottom: 1px solid var(--line-1);
+    display: grid; grid-template-columns: 1fr 240px; align-items: center; gap: 16px;
+    transition: background var(--dur-1);
+  }
+  .form-row.row-stack { grid-template-columns: 1fr; gap: 10px; }
+  .form-row.row-stack .form-ctrl { justify-content: flex-start; }
+  .form-row:last-child { border-bottom: none; }
+  .form-row:hover { background: var(--surface-hover); }
+  .form-label { font-size: 13px; font-weight: 500; color: var(--text-1); }
+  .form-help { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .form-ctrl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; width: 100%; }
+
+  .chip-group { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+  .chip-toggle {
+    height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+    border: 1px solid var(--line-2); background: var(--bg-inset); color: var(--text-2);
+    font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; transition: all var(--dur-1);
+  }
+  .chip-toggle:hover:not(:disabled) { border-color: var(--line-3); color: var(--text-1); }
+  .chip-toggle.active {
+    border-color: var(--line-accent); background: var(--accent-soft-2); color: var(--accent); font-weight: 600;
+  }
+  .chip-toggle:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  .card-collapse summary {
+    list-style: none; cursor: pointer; user-select: none;
+  }
+  .card-collapse summary::-webkit-details-marker { display: none; }
+  .card-collapse .collapse-chevron {
+    width: 14px; height: 14px; color: var(--text-3); transition: transform var(--dur-2) var(--ease-out);
+  }
+  .card-collapse[open] .collapse-chevron { transform: rotate(180deg); color: var(--accent); }
+  .card-collapse:not([open]) .group-head { border-bottom: none; }
+
+  .inline-banner {
+    flex-shrink: 0;
+    padding: 10px 14px; border-radius: var(--r-md);
+    border: 1px solid var(--st-paused-bd); background: var(--st-paused-bg); color: var(--st-paused);
+    font-size: 12.5px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .inline-banner.err {
+    border-color: var(--st-error-bd); background: var(--st-error-bg); color: var(--st-error);
+  }
+  .ws-actions .ctrl-select { height: var(--h-control-sm); width: auto; max-width: 210px; font-size: 12px; padding-top: 0; padding-bottom: 0; }
+  .plugin-meta-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; border-radius: var(--r-md); background: var(--bg-inset); border: 1px solid var(--line-1);
+    font-size: 12px; color: var(--text-3);
+  }
+  .mount-toolbar {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .mount-toolbar .ctrl-input { flex: 1; }
+  .mount-ext-details {
+    border-top: 1px solid var(--line-1); padding-top: 10px;
+  }
+  .mount-ext-details summary {
+    list-style: none; cursor: pointer; font-size: 12px; color: var(--text-3);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .mount-ext-details summary::-webkit-details-marker { display: none; }
+  .mount-ext-details summary:hover { color: var(--text-2); }
+  .mount-ext-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .mount-ext-pill {
+    padding: 3px 9px; border-radius: var(--r-pill); font-size: 11.5px;
+    border: 1px solid var(--line-2); background: var(--bg-4); color: var(--text-2);
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .mount-ext-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--eng-online); }
+  .mount-ext-pill.off .dot { background: var(--text-4); }
+
+  .ctrl-input, .ctrl-select {
+    width: 100%; height: var(--h-control); padding: 0 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-2); background: var(--bg-inset); color: var(--text-1);
+    font-family: inherit; font-size: 13px; outline: none; transition: border-color var(--dur-1), box-shadow var(--dur-2);
+  }
+  .ctrl-input:hover, .ctrl-select:hover { border-color: var(--line-3); }
+  .ctrl-input:focus, .ctrl-select:focus { border-color: var(--accent); box-shadow: var(--focus-ring); }
+  .ctrl-input[type="number"] { width: 124px; font-family: var(--font-mono); text-align: right; }
+  .ctrl-select {
+    appearance: none; -webkit-appearance: none; padding-right: 30px; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A9BB2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+  }
+  .ctrl-select option { background: var(--bg-3); color: var(--text-1); }
+  .mono-pill {
+    font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2);
+    background: var(--bg-inset); border: 1px solid var(--line-2); border-radius: var(--r-sm);
+    padding: 4px 8px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .keybind-box {
+    width: 150px; height: var(--h-control); padding: 0 10px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-2); background: var(--bg-inset);
+    display: inline-flex; align-items: center; justify-content: space-between; cursor: pointer;
+  }
+  .keybind-box.recording { border-color: var(--gold-400); box-shadow: 0 0 0 2px var(--gold-soft), var(--glow-gold); }
+  .kbd-cap {
+    height: 22px; min-width: 28px; padding: 0 7px; border-radius: var(--r-xs);
+    background: var(--bg-5); border: 1px solid var(--line-3); box-shadow: inset 0 -1.5px 0 var(--line-3);
+    font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; color: var(--text-1); text-transform: uppercase;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .keybind-hint { font-size: 11px; color: var(--text-3); }
+  .keybind-box.recording .keybind-hint { color: var(--gold-400); }
+
+  .sw { position: relative; width: 36px; height: 20px; flex-shrink: 0; display: inline-block; }
+  .sw input { position: absolute; opacity: 0; inset: 0; cursor: pointer; z-index: 2; }
+  .sw-track { position: absolute; inset: 0; border-radius: var(--r-pill); background: var(--bg-5); border: 1px solid var(--line-3); transition: all var(--dur-2); }
+  .sw-thumb { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: var(--r-pill); background: var(--text-3); transition: transform var(--dur-2) var(--ease-spring), width 120ms, background var(--dur-2); }
+  .sw input:active + .sw-track .sw-thumb { width: 17px; }
+  .sw input:checked + .sw-track { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 12px -2px var(--accent-glow); }
+  .sw input:checked + .sw-track .sw-thumb { background: #FFFFFF; transform: translateX(16px); }
+
+  .live-ticker {
+    height: 34px; padding: 0 14px; border-top: 1px solid var(--line-1); background: var(--bg-inset);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
+  }
+  .ticker-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+  .ticker-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); flex-shrink: 0; }
+  .ticker-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); animation: slow-breath 1.6s infinite; }
+  .ticker-text { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ticker-link { background: none; border: none; color: var(--accent); font-family: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; flex-shrink: 0; }
+
+  /* ==================== 10. 日志终端 ==================== */
+  .log-terminal {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    background: var(--log-bg); border: 1px solid var(--line-2); border-radius: var(--r-md);
+    box-shadow: inset 0 1px 4px rgba(0,0,0,.32); overflow: hidden; position: relative;
+  }
+  .log-toolbar {
+    height: 36px; padding: 0 10px 0 12px; background: var(--log-bar); border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .log-dots { display: flex; align-items: center; gap: 6px; }
+  .log-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-4); opacity: .65; display: block; }
+  .log-title { font-size: 12px; font-weight: 500; color: var(--text-2); margin-left: 6px; }
+  .log-controls { display: flex; align-items: center; gap: 6px; }
+  .log-filter {
+    height: 24px; padding: 0 8px; border-radius: var(--r-xs); border: 1px solid var(--line-2);
+    background: var(--log-bg); color: var(--log-text); font-family: var(--font-mono); font-size: 11px;
+  }
+  .log-viewport { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 12px; font-family: var(--font-mono); font-size: 12px; line-height: 19px; user-select: text; }
+  .log-row { padding: 1px 12px; display: flex; align-items: flex-start; gap: 10px; }
+  .log-row:hover { background: var(--log-line); }
+  .log-row.lvl-error { background: var(--st-error-bg); }
+  .log-time { color: var(--log-time); flex-shrink: 0; }
+  .log-lvl { width: 38px; flex-shrink: 0; font-weight: 600; font-size: 11px; }
+  .lvl-info .log-lvl { color: var(--log-info); }
+  .lvl-warn .log-lvl { color: var(--log-warn); }
+  .lvl-error .log-lvl { color: var(--log-error); }
+  .log-msg { color: var(--log-text); word-break: break-word; flex: 1; }
+  .log-tag { color: var(--log-tag); font-weight: 500; }
+  .log-cursor { display: inline-block; padding: 2px 12px; color: var(--accent); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
+
+  /* ==================== 11. Modal 弹窗系统 ==================== */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: var(--z-modal);
+    background: var(--backdrop); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; animation: fade-in 160ms var(--ease-out); }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    width: 560px; max-width: 96vw; max-height: 86vh;
+    background: var(--bg-3); border: 1px solid var(--line-3);
+    box-shadow: var(--line-inner), var(--shadow-3); border-radius: var(--r-lg);
+    display: flex; flex-direction: column; overflow: hidden;
+    animation: modal-pop 200ms var(--ease-out);
+  }
+  @keyframes modal-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-title { font-size: 15px; font-weight: 600; color: var(--text-1); }
+  .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .modal-foot {
+    padding: 12px 18px; border-top: 1px solid var(--line-1); background: var(--bg-2);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .modal-foot-right { display: flex; gap: 8px; }
+  .btn-modal-primary {
+    height: 34px; padding: 0 16px; border-radius: var(--r-sm); border: none;
+    background: var(--accent-grad); color: var(--text-on-accent);
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .btn-modal-primary:hover { filter: brightness(1.06); }
+  .btn-modal-cancel {
+    height: 34px; padding: 0 14px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-2); background: var(--bg-4); color: var(--text-2);
+    font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  }
+  .btn-modal-cancel:hover { color: var(--text-1); border-color: var(--line-3); }
+
+  .icon-editor-row { display: flex; align-items: center; gap: 16px; }
+  .icon-preview {
+    width: 56px; height: 56px; border-radius: var(--r-xl); flex-shrink: 0;
+    background: var(--accent-soft-2); border: 1px solid var(--line-accent);
+    box-shadow: var(--glow-accent); display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: 700; color: var(--accent); overflow: hidden;
+  }
+  .icon-preview img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .icon-controls { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .icon-btn-row { display: flex; gap: 8px; align-items: center; }
+
+  .res-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line-1); padding-bottom: 10px; align-items: center; justify-content: space-between; }
+  .res-tab-btns { display: flex; gap: 6px; }
+  .res-tab {
+    height: 30px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--line-2);
+    background: var(--bg-4); color: var(--text-2); font-family: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  }
+  .res-tab.active { background: var(--accent-soft-2); border-color: var(--line-accent); color: var(--accent); font-weight: 600; }
+
+  .res-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; scrollbar-gutter: stable; padding-right: 2px; }
+  .res-item {
+    flex-shrink: 0;
+    padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-2); background: var(--bg-4);
+    display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all var(--dur-1);
+  }
+  .res-item:hover { border-color: var(--line-3); background: var(--bg-5); }
+  .res-item.checked { border-color: var(--line-accent); background: var(--accent-soft); }
+  .res-item-info { flex: 1; min-width: 0; }
+  .res-item-title { font-size: 13px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 6px; }
+  .res-item-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .toast-stack { position: fixed; right: 18px; bottom: 18px; z-index: var(--z-toast); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+  .toast {
+    width: 310px; padding: 10px 14px; border-radius: var(--r-md);
+    background: var(--glass-2); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--line-2); border-left: 3px solid var(--accent);
+    box-shadow: var(--shadow-3); color: var(--text-1); font-size: 12.5px;
+    pointer-events: auto; animation: toast-in 240ms var(--ease-out);
+  }
+  .toast.error { border-left-color: var(--st-error); }
+  .toast.warn  { border-left-color: var(--st-paused); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+  /* ==================== 12. 全局拖拽导入浮层 & 版本热更新 ==================== */
+  .rail-ver-btn {
+    position: relative; background: none; border: 1px solid transparent; border-radius: var(--r-pill);
+    padding: 2px 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+    transition: all var(--dur-1);
+  }
+  .rail-ver-btn:hover { background: var(--surface-hover); border-color: var(--line-2); }
+  .rail-ver-btn:hover .rail-ver { color: var(--text-1); }
+  .update-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--gold-400);
+    box-shadow: 0 0 8px var(--gold-glow); display: none;
+  }
+  .update-dot.show { display: inline-block; animation: slow-breath 1.6s infinite; }
+
+  .drop-overlay {
+    position: fixed; inset: 0; z-index: calc(var(--z-modal) + 10);
+    background: var(--backdrop); backdrop-filter: blur(10px);
+    display: none; align-items: center; justify-content: center; padding: 28px;
+    pointer-events: none;
+  }
+  .drop-overlay.active { display: flex; animation: fade-in 120ms var(--ease-out); }
+  .drop-box {
+    width: 480px; max-width: 92vw; padding: 36px 28px; border-radius: var(--r-xl);
+    border: 2px dashed var(--accent); background: var(--glass-2);
+    box-shadow: var(--shadow-3), var(--glow-accent);
+    display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  }
+  .drop-box-title { font-size: 16px; font-weight: 600; color: var(--text-1); }
+  .drop-box-sub { font-size: 12.5px; color: var(--text-2); line-height: 19px; }
+
+  .upd-hero {
+    padding: 14px 16px; border-radius: var(--r-md); background: var(--bg-4); border: 1px solid var(--line-2);
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .upd-ver-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .upd-notes {
+    max-height: 150px; overflow-y: auto; padding: 10px 12px; border-radius: var(--r-sm);
+    background: var(--bg-inset); border: 1px solid var(--line-1);
+    font-size: 12px; line-height: 18px; color: var(--text-2); white-space: pre-wrap; word-break: break-word;
+  }
+  .upd-progress-wrap { display: none; flex-direction: column; gap: 6px; }
+  .upd-progress-wrap.show { display: flex; }
+  .upd-bar { height: 7px; border-radius: var(--r-pill); background: var(--bg-inset); border: 1px solid var(--line-1); overflow: hidden; }
+  .upd-bar-fill { height: 100%; width: 0%; background: var(--accent-grad); transition: width 160ms var(--ease-out); }
+  .upd-bar-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ==================== Header ==================== -->
+  <header class="header">
+    <div class="header-left">
+      <div class="brand">
+        <svg class="brand-logo" viewBox="0 0 64 64" width="28" height="28" aria-label="星枢 AstralHub">
+          <defs>
+            <linearGradient id="ah-base" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#16233A"/><stop offset="1" stop-color="#070C15"/>
+            </linearGradient>
+            <linearGradient id="ah-jade" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#6FEBD3"/><stop offset="1" stop-color="#14A88F"/>
+            </linearGradient>
+            <radialGradient id="ah-core" cx=".4" cy=".35" r=".7">
+              <stop offset="0" stop-color="#FFF2CC"/><stop offset=".45" stop-color="#F2C46D"/><stop offset="1" stop-color="#C98B2B"/>
+            </radialGradient>
+          </defs>
+          <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#ah-base)"/>
+          <rect x="2.5" y="2.5" width="59" height="59" rx="15.5" fill="none" stroke="rgba(255,255,255,.10)"/>
+          <ellipse class="orbit-ring orbit-ring-1" cx="32" cy="32" rx="22" ry="9" fill="none" stroke="url(#ah-jade)" stroke-width="1.2" opacity=".6" transform="rotate(-24 32 32)"/>
+          <ellipse class="orbit-ring orbit-ring-2" cx="32" cy="32" rx="22" ry="9" fill="none" stroke="url(#ah-jade)" stroke-width="1.1" opacity=".38" transform="rotate(30 32 32)"/>
+          <path d="M32 12 L35 29 L52 32 L35 35 L32 52 L29 35 L12 32 L29 29 Z" fill="url(#ah-jade)"/>
+          <circle class="star-core" cx="32" cy="32" r="4.5" fill="url(#ah-core)"/>
+        </svg>
+        <div class="brand-title">
+          <span class="brand-cn">星枢</span>
+          <span class="brand-dot">·</span>
+          <span class="brand-en">AstralHub</span>
+        </div>
+        <span class="brand-sep"></span>
+        <span class="brand-sub">多游戏纯后台中枢</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div id="saveIndicator" class="save-indicator">
+        <span class="save-dot"></span>
+        <svg class="save-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        <span id="saveText">自动保存就绪</span>
+      </div>
+
+      <button id="enginePill" type="button" class="engine-pill standby" onclick="openEngineSettings()" title="点击查看连接状态与 Yotta 引擎设置">
+        <span class="engine-dot-wrap"><span class="engine-dot"></span></span>
+        <span id="engineText" class="tnum">引擎连接中</span>
+      </button>
+
+      <span class="header-divider"></span>
+
+      <button id="btnTheme" class="icon-btn" onclick="toggleTheme()" title="切换深海曜石 / 晨雾瓷白主题">
+        <svg id="iconMoon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        <svg id="iconSun" viewBox="0 0 24 24" style="display:none;"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== Body ==================== -->
+  <div class="app-body">
+    <!-- Left Game Rail: 动态游戏列表 + 唯一的「+」新增按钮 -->
+    <aside class="rail">
+      <div id="railGames" class="rail-scroll"></div>
+      <div class="rail-footer">
+        <button class="icon-btn" onclick="switchTab('global')" title="插件配置">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </button>
+        <button type="button" class="rail-ver-btn" onclick="openUpdateModal()" title="检查软件更新（GitHub Release）">
+          <span class="rail-ver"><!-- app-version --></span>
+          <span id="updateDot" class="update-dot"></span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Split: Queue + Workspace -->
+    <div class="workspace-grid">
+      <!-- Middle Pane: Task Queue -->
+      <section class="panel">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <h2 id="queuePaneTitle" class="pane-title">任务编排队列</h2>
+            <span id="queueCountChip" class="count-chip tnum"><strong>0</strong>/0</span>
+          </div>
+          <div class="pane-head-actions">
+            <button id="btnEditGame" class="icon-btn" onclick="openEditActiveGame()" title="编辑当前游戏名称 / 图标 / 删除">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            </button>
+            <button id="btnMountResource" class="btn-accent-sm" onclick="openMountModal()" title="从本地 Yotta 导入或挂载工作流与插件">＋ 挂载</button>
+            <button id="btnToggleAll" class="btn-ghost-sm" onclick="toggleAllTasks()">全选</button>
+          </div>
+        </div>
+
+        <div class="task-list-wrap">
+          <div id="taskList" class="task-list"></div>
+        </div>
+
+        <div class="queue-footer">
+          <div class="queue-meta-bar">
+            <span id="queueSummary" class="tnum">已勾选 <strong>0</strong> 项 · 拖拽调整执行顺序</span>
+            <span class="overline">QUEUE</span>
+          </div>
+          <div class="queue-actions">
+            <button id="btnStartAll" class="btn-primary" onclick="startAll()">
+              <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.4c-.7-.4-1.7.1-1.7 1v9.2c0 .9 1 1.4 1.7 1l8.6-4.6c.8-.4.8-1.6 0-2L4.2 2.4Z"/></svg>
+              <span>按顺序启动已勾选</span>
+            </button>
+            <button id="btnStop" class="btn-danger" onclick="stopRun()" disabled>
+              <span class="stop-sq"></span>
+              <span>停止</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Pane: Workspace -->
+      <main class="panel">
+        <div class="ws-header">
+          <div class="seg-tabs" id="segTabs">
+            <div class="seg-slider" id="segSlider"></div>
+            <button class="seg-tab active" data-tab="task" onclick="switchTab('task')">任务参数</button>
+            <button class="seg-tab" data-tab="global" onclick="switchTab('global')">插件配置</button>
+            <button class="seg-tab" data-tab="logs" onclick="switchTab('logs')">
+              运行日志
+              <span id="errBadge" class="tab-badge">0</span>
+            </button>
+          </div>
+          <div class="ws-actions" id="wsActions"></div>
+        </div>
+
+        <div id="wsBody" class="ws-body"></div>
+
+        <div id="liveTicker" class="live-ticker">
+          <div class="ticker-left">
+            <span id="tickerDot" class="ticker-dot"></span>
+            <span id="tickerText" class="ticker-text">就绪 · 等待启动指令</span>
+          </div>
+          <button class="ticker-link" onclick="switchTab('logs')">查看日志 →</button>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 0: Yotta 引擎与连接设置 ==================== -->
+<div id="engineModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeEngineSettings()">
+  <form id="engineSettingsForm" class="modal" role="dialog" aria-modal="true" aria-labelledby="engineSettingsTitle">
+    <div class="modal-head">
+      <div id="engineSettingsTitle" class="modal-title">引擎连接与服务设置</div>
+      <button type="button" class="icon-btn" onclick="closeEngineSettings()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body connection-form">
+      <div class="status-strip">
+        <div id="chipHub" class="status-chip ok"><span class="status-chip-k">星枢控台</span><span class="status-chip-v"><span class="dot"></span><span id="hubText">在线</span></span></div>
+        <div id="chipYotta" class="status-chip warn"><span class="status-chip-k">Yotta 引擎</span><span class="status-chip-v"><span class="dot"></span><span id="yottaModalText">连接中</span></span></div>
+        <div id="chipDispatch" class="status-chip off"><span class="status-chip-k">桥接调度</span><span class="status-chip-v"><span class="dot"></span><span id="dispatchText">未连接</span></span></div>
+      </div>
+      <p id="engineConnectionDetail" class="form-help" role="status"></p>
+      <label>Yotta CLI 路径
+        <input id="engineCLIPath" class="ctrl-input" placeholder="留空自动查找 Yotta.CLI.exe">
+      </label>
+      <label>Yotta 数据目录
+        <input id="engineDataRoot" class="ctrl-input" placeholder="留空使用 Yotta 默认配置">
+      </label>
+      <label>桥接调度工作流 ID（可选）
+        <input id="engineDispatchID" class="ctrl-input" placeholder="使用部署中的实际工作流 ID">
+      </label>
+    </div>
+    <div class="modal-foot">
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button type="button" class="btn-modal-cancel" onclick="retryEngine()">重试连接</button>
+        <button id="btnOpenEditor" type="button" class="btn-accent-sm" style="height:34px;padding:0 12px;" onclick="openYottaEditor()" title="暂时释放引擎锁并启动 Yotta 图形界面编辑器">打开 Yotta 编辑器</button>
+      </div>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeEngineSettings()">关闭</button>
+        <button type="submit" class="btn-modal-primary">保存设置</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<div id="gameModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeGameModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div id="gameModalTitle" class="modal-title">添加游戏空间</div>
+      <button class="icon-btn" onclick="closeGameModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="icon-editor-row">
+        <div id="gmIconPreview" class="icon-preview">游</div>
+        <div class="icon-controls">
+          <div style="display:flex;gap:8px;">
+            <input id="gmName" class="ctrl-input" placeholder="游戏名称（如：异环、鸣潮、绝区零）" oninput="syncGamePreview()">
+            <input id="gmIconText" class="ctrl-input" style="width:90px;text-align:center;" maxlength="2" placeholder="图标字" oninput="syncGamePreview()">
+          </div>
+          <div class="icon-btn-row">
+            <input id="gmIconFile" type="file" accept="image/png,image/jpeg,image/webp,image/x-icon,image/svg+xml" style="display:none" onchange="onIconFileSelected(event)">
+            <button class="btn-accent-sm" onclick="document.getElementById('gmIconFile').click()">上传自定义图标图片</button>
+            <button id="gmClearImgBtn" class="btn-ghost-sm" style="display:none" onclick="clearGameIconImage()">恢复文字图标</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="form-label" style="margin-bottom:6px;">空间简介（可选）</div>
+        <input id="gmSubtitle" class="ctrl-input" placeholder="例如：本地工作流与自动化任务集合">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <div>
+        <button id="gmDeleteBtn" class="btn-danger-sm" style="display:none" onclick="deleteEditingGame()">删除此游戏空间</button>
+      </div>
+      <div class="modal-foot-right">
+        <button class="btn-modal-cancel" onclick="closeGameModal()">取消</button>
+        <button id="gmSaveBtn" class="btn-modal-primary" onclick="saveGameModal()">保存并打开</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 2: 挂载本地任务与统一导入 ==================== -->
+<div id="mountModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeMountModal()">
+  <div class="modal" style="width:620px;">
+    <div class="modal-head">
+      <div class="modal-title">挂载任务到当前游戏</div>
+      <button class="icon-btn" onclick="closeMountModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="mount-toolbar">
+        <input id="mountSearch" class="ctrl-input" placeholder="搜索本地任务名称或 ID…" oninput="renderMountList()">
+        <input id="importAnyFile" type="file" accept=".zip,.yotta-workflow,.ynp" style="display:none" onchange="importResourceFile(event)">
+        <button id="btnImportFile" class="btn-accent-sm" onclick="document.getElementById('importAnyFile').click()" title="支持直接导入 .zip 整合包、.yotta-workflow 或 .ynp 扩展包">＋ 导入文件</button>
+        <button class="btn-ghost-sm" onclick="refreshYottaCatalog()">刷新</button>
+      </div>
+      <div id="mountList" class="res-list"></div>
+      <div id="mountExtensions"></div>
+    </div>
+    <div class="modal-foot">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button id="btnMountOpenEditor" type="button" class="btn-ghost-sm" onclick="openYottaEditor()" title="使用内置 Yotta 图形界面自行新建或修改工作流">打开 Yotta 编辑器</button>
+        <span id="mountHint" style="font-size:12px;color:var(--text-3);">勾选需要加入队列的任务</span>
+      </div>
+      <div class="modal-foot-right">
+        <button class="btn-modal-cancel" onclick="closeMountModal()">取消</button>
+        <button class="btn-modal-primary" onclick="confirmMountSelection()">挂载所选到当前游戏</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 3: GitHub Release 热更新 ==================== -->
+<div id="updateModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeUpdateModal()">
+  <div class="modal" style="width:560px;">
+    <div class="modal-head">
+      <div class="modal-title">软件更新 · GitHub Release</div>
+      <button type="button" class="icon-btn" onclick="closeUpdateModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="upd-hero">
+        <div class="upd-ver-row">
+          <div>
+            <div style="font-size:13.5px;font-weight:600;color:var(--text-1);" id="updTitle">当前版本</div>
+            <div style="font-size:12px;color:var(--text-3);margin-top:2px;" id="updMessage">点击下方「检查更新」拉取最新 GitHub Release</div>
+          </div>
+          <span id="updBadge" class="st-badge st-stopped">待检查</span>
+        </div>
+        <div id="updNotesWrap" style="display:none;">
+          <div style="font-size:11.5px;color:var(--text-3);margin-bottom:4px;">更新日志</div>
+          <div id="updNotes" class="upd-notes"></div>
+        </div>
+        <div id="updProgressWrap" class="upd-progress-wrap">
+          <div class="upd-bar"><div id="updBarFill" class="upd-bar-fill"></div></div>
+          <div class="upd-bar-meta"><span id="updBarText">0%</span><span id="updBarBytes">0 / 0 MB</span></div>
+        </div>
+      </div>
+
+      <details id="updConfigDetails" class="group-card card-collapse">
+        <summary class="group-head">
+          <div class="group-title-wrap">
+            <svg class="group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span class="group-title">更新源设置</span>
+          </div>
+          <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">GitHub 仓库</div><div class="form-help">填写 owner/repo 或仓库链接</div></div>
+            <div class="form-ctrl"><input id="updRepoInp" class="ctrl-input" placeholder="例如：YourName/AstralHub"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">加速镜像前缀（可选）</div><div class="form-help">留空直连 GitHub，不可用时自动回退直连</div></div>
+            <div class="form-ctrl"><input id="updMirrorInp" class="ctrl-input" placeholder="如 https://gh-proxy.com/"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">启动时自动检查更新</div><div class="form-help">发现新版后在左下角版本号旁显示提示点</div></div>
+            <div class="form-ctrl"><label class="sw"><input id="updAutoCheckInp" type="checkbox" checked><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">接收预发布版本</div><div class="form-help">开启后同时检测 Pre-release 测试版</div></div>
+            <div class="form-ctrl"><label class="sw"><input id="updPreInp" type="checkbox"><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
+          </div>
+          <div class="form-row" style="justify-content:flex-end;">
+            <div class="form-info"><div class="form-help">也可在构建前写入 release.config.json 固化默认仓库</div></div>
+            <div class="form-ctrl"><button type="button" class="btn-accent-sm" onclick="saveUpdaterConfig()">保存更新配置</button></div>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="modal-foot">
+      <button id="btnCheckUpdate" type="button" class="btn-modal-cancel" onclick="checkForUpdates()">检查更新</button>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeUpdateModal()">关闭</button>
+        <button id="btnDownloadUpdate" type="button" class="btn-modal-primary" style="display:none;" onclick="downloadUpdate()">下载更新</button>
+        <button id="btnInstallUpdate" type="button" class="btn-modal-primary" style="display:none;" onclick="installUpdate()">立即安装更新</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 全局拖拽导入浮层 ==================== -->
+<input id="globalPackFile" type="file" accept=".zip,.yotta-workflow,.ynp" style="display:none" onchange="onGlobalPackSelected(event)">
+<div id="dropOverlay" class="drop-overlay">
+  <div class="drop-box">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    <div class="drop-box-title">松开即可一键导入</div>
+    <div class="drop-box-sub">支持 <strong>.zip 游戏整合包</strong>、<strong>.yotta-workflow</strong> 工作流或 <strong>.ynp</strong> 插件包<br>含插件时会自动重载引擎；ZIP 内含 <code>astralhub-pack.json</code> 将自动创建游戏标签与队列</div>
+  </div>
+</div>
+
+<div id="toastStack" class="toast-stack"></div>
+
+<script src="/settings.js"></script>
+<script>
+let snap = null;
+let engineInfo = null;
+let updaterInfo = null;
+let updaterPollTimer = null;
+let packImporting = false;
+let dragFileDepth = 0;
+let selectedTaskId = "";
+let activeTab = "task";
+let dragSrcIdx = null;
+let saveTimer = null;
+let lastLogId = 0;
+let lastRenderedStatusSig = "";
+let unreadErrors = 0;
+let seenErrorIds = new Set();
+let logFilter = "all";
+let logAutoScroll = true;
+let logForceDark = localStorage.getItem("astralhub_log_dark") === "1";
+
+// Modals state
+let editingGameId = null;
+let editingIconImage = "";
+let mountTab = "workflows";
+let yottaCatalog = { connected: false, workflows: [], plugins: [] };
+let mountSelectedWfs = new Set();
+
+/* ==================== Theme ==================== */
+function initTheme() {
+  applyTheme(localStorage.getItem("astralhub_theme") || "dark");
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("astralhub_theme", theme);
+  document.getElementById("iconMoon").style.display = theme === "dark" ? "block" : "none";
+  document.getElementById("iconSun").style.display = theme === "light" ? "block" : "none";
+}
+function toggleTheme() {
+  const next = (document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
+  if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.startViewTransition(() => applyTheme(next));
+  } else {
+    applyTheme(next);
+  }
+}
+
+/* ==================== Helpers ==================== */
+async function api(path, method = "GET", body = null) {
+  const opts = { method, headers: { "Content-Type": "application/json" } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json();
+  if (!res.ok) {
+    const error = new Error(data.error || ("HTTP " + res.status));
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function showToast(msg, type = "info") {
+  const stack = document.getElementById("toastStack");
+  const div = document.createElement("div");
+  div.className = "toast " + (type === "error" ? "error" : type === "warn" ? "warn" : "");
+  div.textContent = msg;
+  stack.appendChild(div);
+  setTimeout(() => {
+    div.style.opacity = "0"; div.style.transform = "translateY(8px)"; div.style.transition = "all 200ms";
+    setTimeout(() => div.remove(), 220);
+  }, 3400);
+}
+
+function setSaveState(mode) {
+  const el = document.getElementById("saveIndicator");
+  const txt = document.getElementById("saveText");
+  el.classList.remove("saving", "saved", "just-saved");
+  if (mode === "saving") {
+    el.classList.add("saving"); txt.textContent = "保存中…";
+  } else if (mode === "saved") {
+    const now = new Date();
+    el.classList.add("saved", "just-saved");
+    txt.textContent = `已保存 · ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("just-saved"), 2000);
+  }
+}
+
+function scheduleSave() {
+  setSaveState("saving");
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const g = getActiveGame();
+      snap.state.tasks = g ? g.tasks : [];
+      const saved = await api("/api/console/state", "POST", snap.state);
+      if (saved && saved.status) snap.status = saved.status;
+      if (saved && saved.logs) snap.logs = saved.logs;
+      setSaveState("saved");
+    } catch (e) {
+      showToast("保存失败：" + e.message, "error");
+    }
+  }, 180);
+}
+
+function getSchemaMap() {
+  const m = {};
+  if (!snap || !snap.schemas) return m;
+  for (const g of snap.schemas) {
+    for (const t of (g.tasks || [])) m[t.id] = t;
+  }
+  return m;
+}
+
+function getActiveGame() {
+  if (!snap || !snap.state || !snap.state.games || !snap.state.games.length) return null;
+  return snap.state.games.find(g => g.id === snap.state.activeGame) || snap.state.games[0];
+}
+
+function ensureSelectedTask() {
+  const g = getActiveGame();
+  if (!g || !g.tasks || !g.tasks.length) {
+    selectedTaskId = "";
+    return;
+  }
+  if (!g.tasks.some(t => t.id === selectedTaskId)) {
+    selectedTaskId = g.tasks[0].id;
+  }
+}
+
+/* ==================== Game Rail ==================== */
+function renderGameRail() {
+  if (!snap) return;
+  const rail = document.getElementById("railGames");
+  rail.innerHTML = "";
+  const games = snap.state.games || [];
+
+  games.forEach(g => {
+    const isActive = g.id === snap.state.activeGame;
+    const isRunning = snap.status && snap.status.running && snap.status.activeGameId === g.id;
+    const btn = document.createElement("button");
+    btn.className = "rail-item" + (isActive ? " active" : "") + (isRunning ? " running" : "");
+    btn.title = `${g.name}${g.subtitle ? " · " + g.subtitle : ""}（右键编辑）`;
+    const iconHtml = g.iconImage
+      ? `<img src="${escapeHtml(g.iconImage)}" alt="${escapeHtml(g.name)}">`
+      : escapeHtml(g.iconText || g.name.slice(0, 1));
+    btn.innerHTML = `
+      <div class="rail-tile">
+        ${iconHtml}
+        <span class="rail-gold-core"></span>
+        <span class="rail-run-dot"></span>
+      </div>
+      <span class="rail-label">${escapeHtml(g.name)}</span>
+    `;
+    btn.addEventListener("click", () => {
+      if (snap.state.activeGame === g.id) return;
+      snap.state.activeGame = g.id;
+      snap.state.tasks = g.tasks;
+      selectedTaskId = g.tasks.length ? g.tasks[0].id : "";
+      renderAll();
+      scheduleSave();
+    });
+    btn.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      openGameModal(g.id);
+    });
+    rail.appendChild(btn);
+  });
+
+  // 左侧栏底部：唯一的「+」新增游戏空间按钮
+  const addBtn = document.createElement("button");
+  addBtn.className = "rail-item rail-add";
+  addBtn.title = "添加自定义游戏空间（自定义图标与名称，按需导入 Yotta 工作流/插件）";
+  addBtn.innerHTML = `
+    <div class="rail-tile">＋</div>
+    <span class="rail-label">添加</span>
+  `;
+  addBtn.addEventListener("click", () => openGameModal(null));
+  rail.appendChild(addBtn);
+}
+
+/* ==================== Game Add / Edit Modal ==================== */
+function openEditActiveGame() {
+  const g = getActiveGame();
+  if (!g) { openGameModal(null); return; }
+  openGameModal(g.id);
+}
+
+function openGameModal(gameId) {
+  editingGameId = gameId;
+  const g = gameId ? (snap.state.games || []).find(x => x.id === gameId) : null;
+  document.getElementById("gameModalTitle").textContent = g ? `编辑游戏空间 · ${g.name}` : "添加自定义游戏空间";
+  document.getElementById("gmName").value = g ? g.name : "";
+  document.getElementById("gmIconText").value = g ? (g.iconText || "") : "";
+  document.getElementById("gmSubtitle").value = g ? (g.subtitle || "") : "";
+  editingIconImage = g ? (g.iconImage || "") : "";
+  document.getElementById("gmDeleteBtn").style.display = g ? "inline-flex" : "none";
+  document.getElementById("gmSaveBtn").textContent = g ? "保存修改" : "创建并进入";
+  syncGamePreview();
+  document.getElementById("gameModalBackdrop").classList.add("open");
+  setTimeout(() => document.getElementById("gmName").focus(), 40);
+}
+
+function closeGameModal() {
+  document.getElementById("gameModalBackdrop").classList.remove("open");
+}
+
+function syncGamePreview() {
+  const box = document.getElementById("gmIconPreview");
+  const clearBtn = document.getElementById("gmClearImgBtn");
+  if (editingIconImage) {
+    box.innerHTML = `<img src="${escapeHtml(editingIconImage)}" alt="preview">`;
+    clearBtn.style.display = "inline-flex";
+  } else {
+    const name = document.getElementById("gmName").value.trim();
+    const txt = document.getElementById("gmIconText").value.trim() || (name ? name.slice(0, 1) : "游");
+    box.textContent = txt;
+    clearBtn.style.display = "none";
+  }
+}
+
+function clearGameIconImage() {
+  editingIconImage = "";
+  document.getElementById("gmIconFile").value = "";
+  syncGamePreview();
+}
+
+function onIconFileSelected(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 96;
+      const canvas = document.createElement("canvas");
+      canvas.width = size; canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      const minSide = Math.min(img.width, img.height);
+      const sx = (img.width - minSide) / 2;
+      const sy = (img.height - minSide) / 2;
+      ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+      editingIconImage = canvas.toDataURL("image/png");
+      syncGamePreview();
+    };
+    img.onerror = () => showToast("无法解析该图标图片，请换一张 PNG/JPG/ICO", "error");
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function saveGameModal() {
+  const name = document.getElementById("gmName").value.trim();
+  if (!name) { showToast("请输入游戏名称", "warn"); return; }
+  const iconText = document.getElementById("gmIconText").value.trim() || name.slice(0, 1);
+  const subtitle = document.getElementById("gmSubtitle").value.trim();
+
+  if (!snap.state.games) snap.state.games = [];
+  if (editingGameId) {
+    const g = snap.state.games.find(x => x.id === editingGameId);
+    if (g) {
+      g.name = name; g.iconText = iconText; g.iconImage = editingIconImage; g.subtitle = subtitle;
+    }
+    showToast(`已更新游戏空间「${name}」`);
+  } else {
+    const id = "game-" + Date.now().toString(36);
+    snap.state.games.push({ id, name, iconText, iconImage: editingIconImage, subtitle, tasks: [] });
+    snap.state.activeGame = id;
+    selectedTaskId = "";
+    showToast(`已创建游戏空间「${name}」，可点击「＋ 挂载」添加工作流`);
+  }
+  closeGameModal();
+  renderAll();
+  scheduleSave();
+}
+
+function deleteEditingGame() {
+  if (!editingGameId) return;
+  const g = snap.state.games.find(x => x.id === editingGameId);
+  if (!g) return;
+  if (!confirm(`确定删除游戏空间「${g.name}」吗？（不会删除 Yotta 本地工作流文件，仅移出星枢侧边栏）`)) return;
+  snap.state.games = snap.state.games.filter(x => x.id !== editingGameId);
+  if (snap.state.activeGame === editingGameId) {
+    snap.state.activeGame = snap.state.games.length ? snap.state.games[0].id : "";
+    selectedTaskId = "";
+  }
+  closeGameModal();
+  renderAll();
+  scheduleSave();
+  showToast(`已移除游戏空间「${g.name}」`, "warn");
+}
+
+/* ==================== Mount Local Yotta Tasks & Unified Import Modal ==================== */
+async function openMountModal() {
+  if (!getActiveGame()) {
+    showToast("请先点击左侧「＋」创建一个游戏空间", "warn");
+    openGameModal(null);
+    return;
+  }
+  mountSelectedWfs.clear();
+  document.getElementById("mountSearch").value = "";
+  document.getElementById("mountModalBackdrop").classList.add("open");
+  await refreshYottaCatalog();
+}
+
+function closeMountModal() {
+  document.getElementById("mountModalBackdrop").classList.remove("open");
+}
+
+async function refreshYottaCatalog() {
+  const list = document.getElementById("mountList");
+  const extWrap = document.getElementById("mountExtensions");
+  list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-3);">正在从本地 Yotta 引擎读取可用任务…</div>`;
+  if (extWrap) extWrap.innerHTML = "";
+  try {
+    yottaCatalog = await api("/api/console/yotta/catalog");
+    renderMountList();
+  } catch (e) {
+    list.innerHTML = `<div style="padding:20px;color:var(--st-error);">读取失败：${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function renderMountList() {
+  const list = document.getElementById("mountList");
+  const extWrap = document.getElementById("mountExtensions");
+  const q = document.getElementById("mountSearch").value.trim().toLowerCase();
+  const activeGame = getActiveGame();
+  const existingWfIds = new Set((activeGame ? activeGame.tasks : []).filter(t => t.source === "workflow").map(t => t.workflowId));
+
+  if (!yottaCatalog.connected) {
+    list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--st-paused);font-size:12.5px;">未检测到本地 Yotta 引擎连接。<br>可点击顶部状态胶囊检查 Yotta CLI 路径或重试连接。</div>`;
+    if (extWrap) extWrap.innerHTML = "";
+    return;
+  }
+
+  const wfs = (yottaCatalog.workflows || []).filter(w => {
+    if (w.id === "729f1696-a926-4e42-bfa5-f57d95672dcd") return false;
+    if (!q) return true;
+    return (w.name || "").toLowerCase().includes(q)
+      || (w.description || "").toLowerCase().includes(q)
+      || (w.id || "").toLowerCase().includes(q);
+  });
+
+  if (!wfs.length) {
+    list.innerHTML = `<div style="padding:28px;text-align:center;color:var(--text-3);">未找到匹配的本地任务，可点击右上角「＋ 导入文件」直接导入。</div>`;
+  } else {
+    list.innerHTML = "";
+    wfs.forEach(w => {
+      const mounted = existingWfIds.has(w.id);
+      const checked = mountSelectedWfs.has(w.id);
+      const item = document.createElement("div");
+      item.className = "res-item" + (checked ? " checked" : "");
+      const subText = w.description
+        ? w.description.replace(/^Yotta 原生纯后台工作流（(.+)）$/, "$1")
+        : `${w.nodeCount || 0} 节点 · rev ${w.revision || 1}`;
+      item.innerHTML = `
+        <label class="check-wrap">
+          <input type="checkbox" ${checked ? "checked" : ""} ${mounted ? "disabled" : ""}>
+          <span class="check-box"><svg viewBox="0 0 14 14"><path d="M2.6 7.3 5.7 10.3 11.4 3.8"/></svg></span>
+        </label>
+        <div class="res-item-info">
+          <div class="res-item-title">
+            <span>${escapeHtml(w.name)}</span>
+            ${mounted ? `<span class="st-badge st-done">已在队列</span>` : ""}
+          </div>
+          <div class="res-item-sub">${escapeHtml(subText)}</div>
+        </div>
+      `;
+      if (!mounted) {
+        item.addEventListener("click", (e) => {
+          if (e.target.tagName === "INPUT") return;
+          if (mountSelectedWfs.has(w.id)) mountSelectedWfs.delete(w.id);
+          else mountSelectedWfs.add(w.id);
+          renderMountList();
+        });
+        item.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) mountSelectedWfs.add(w.id);
+          else mountSelectedWfs.delete(w.id);
+          renderMountList();
+        });
+      }
+      list.appendChild(item);
+    });
+  }
+
+  if (extWrap) {
+    const plugins = yottaCatalog.plugins || [];
+    if (plugins.length) {
+      extWrap.innerHTML = `
+        <details class="mount-ext-details">
+          <summary><span>已安装的本地扩展模块（${plugins.length}）</span><span>展开查看</span></summary>
+          <div class="mount-ext-list">
+            ${plugins.map(p => `<span class="mount-ext-pill ${p.enabled ? "" : "off"}" title="${escapeHtml(p.description || p.id)}"><span class="dot"></span>${escapeHtml(p.name || p.id)} v${escapeHtml(p.version || "")}</span>`).join("")}
+          </div>
+        </details>
+      `;
+    } else {
+      extWrap.innerHTML = "";
+    }
+  }
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const res = String(r.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    r.onerror = () => reject(new Error("读取文件失败"));
+    r.readAsDataURL(file);
+  });
+}
+
+async function importResourceFile(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  await uploadPackFile(file, true);
+}
+
+async function onGlobalPackSelected(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  await uploadPackFile(file, false);
+}
+
+async function uploadPackFile(file, fromMountModal = false) {
+  if (packImporting) {
+    showToast("已有导入任务正在进行中，请稍候…", "warn");
+    return;
+  }
+  const lower = (file.name || "").toLowerCase();
+  if (!lower.endsWith(".zip") && !lower.endsWith(".yotta-workflow") && !lower.endsWith(".ynp")) {
+    showToast("仅支持导入 .zip 游戏整合包、.yotta-workflow 或 .ynp 文件", "warn");
+    return;
+  }
+  packImporting = true;
+  showToast(`正在导入 ${file.name}…${lower.endsWith(".zip") || lower.endsWith(".ynp") ? "（含插件时将自动重载引擎）" : ""}`);
+  try {
+    const fd = new FormData();
+    fd.append("file", file);
+    const activeG = getActiveGame();
+    if (activeG && activeG.id) fd.append("targetGameId", activeG.id);
+
+    const res = await fetch("/api/console/import-pack", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+
+    if (data.snapshot) {
+      snap = data.snapshot;
+      if (data.gameId) snap.state.activeGame = data.gameId;
+      const g = getActiveGame();
+      if (g && g.tasks && g.tasks.length) selectedTaskId = g.tasks[0].id;
+    }
+    if (data.pluginsImported && data.pluginsImported.length) {
+      pluginSettings.catalog = null;
+      pluginSettings.snapshot = null;
+    }
+    if (fromMountModal) closeMountModal();
+    renderAll();
+    const parts = [];
+    if (data.pluginsImported?.length) parts.push(`${data.pluginsImported.length} 个插件${data.restartedEngine ? "（引擎已自动生效）" : ""}`);
+    if (data.workflowsImported?.length) parts.push(`${data.workflowsImported.length} 条工作流`);
+    const tagNote = data.gameName ? (data.createdGame ? `，已自动创建「${data.gameName}」` : `，已挂载至「${data.gameName}」`) : "";
+    showToast(`导入成功：${parts.join("、") || file.name}${tagNote}`);
+    if (data.warnings && data.warnings.length) {
+      showToast(data.warnings[0], "warn");
+    }
+  } catch (err) {
+    showToast("导入失败：" + err.message, "error");
+  } finally {
+    packImporting = false;
+  }
+}
+
+/* Global OS Drag-and-Drop File Import */
+window.addEventListener("dragenter", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+  e.preventDefault();
+  dragFileDepth++;
+  document.getElementById("dropOverlay").classList.add("active");
+});
+window.addEventListener("dragover", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
+window.addEventListener("dragleave", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+  dragFileDepth = Math.max(0, dragFileDepth - 1);
+  if (dragFileDepth === 0) document.getElementById("dropOverlay").classList.remove("active");
+});
+window.addEventListener("drop", (e) => {
+  if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+  e.preventDefault();
+  dragFileDepth = 0;
+  document.getElementById("dropOverlay").classList.remove("active");
+  const files = e.dataTransfer.files;
+  if (files && files.length > 0) {
+    void uploadPackFile(files[0], false);
+  }
+});
+
+function confirmMountSelection() {
+  const g = getActiveGame();
+  if (!g) return;
+  let added = 0;
+
+  // Mount selected native Yotta workflows
+  const wfMap = {};
+  (yottaCatalog.workflows || []).forEach(w => wfMap[w.id] = w);
+  mountSelectedWfs.forEach(wfId => {
+    const w = wfMap[wfId];
+    if (!w) return;
+    const taskId = "wf-" + wfId.slice(0, 8) + "-" + Math.random().toString(36).slice(2, 5);
+    g.tasks.push({
+      id: taskId,
+      source: "workflow",
+      workflowId: w.id,
+      title: w.name,
+      subtitle: w.description || "",
+      enabled: true,
+      params: {}
+    });
+    selectedTaskId = taskId;
+    added++;
+  });
+
+  if (added === 0) {
+    showToast("请先勾选要挂载的工作流", "warn");
+    return;
+  }
+  closeMountModal();
+  renderAll();
+  scheduleSave();
+  showToast(`已成功挂载 ${added} 项到「${g.name}」`);
+}
+
+/* ==================== Task Queue Render ==================== */
+function renderStatusBadge(st) {
+  const map = {
+    running: ["运行中", "st-running"],
+    queued:  ["排队中", "st-queued"],
+    done:    ["已完成", "st-done"],
+    paused:  ["已暂停", "st-paused"],
+    error:   ["异常",   "st-error"],
+    stopped: ["已停止", "st-stopped"]
+  };
+  if (!st || !map[st]) return "";
+  return `<span class="st-badge ${map[st][1]}"><span class="st-dot"></span>${map[st][0]}</span>`;
+}
+
+function taskDescription(task, fallback = "") {
+  const description = task.subtitle || fallback;
+  if (task.source !== "workflow") return description;
+  if (/^Yotta 原生工作流（[0-9]+ 节点）$/.test(description)) return "";
+  return description.replace(/^Yotta 原生纯后台工作流（(.+)）$/, "$1");
+}
+
+function renderTaskList() {
+  if (!snap) return;
+  const g = getActiveGame();
+  const list = document.getElementById("taskList");
+  const prevScroll = list.scrollTop;
+  list.innerHTML = "";
+
+  if (!g) {
+    document.getElementById("queuePaneTitle").textContent = "未选择游戏空间";
+    document.getElementById("queueCountChip").innerHTML = `<strong>0</strong>/0`;
+    document.getElementById("queueSummary").innerHTML = `拖入 .zip 整合包或点击左侧「＋」开始`;
+    list.innerHTML = `
+      <div class="empty-state">
+        <p>还没有游戏空间。<br>直接把 <strong>.zip 游戏整合包</strong> 拖入窗口即可一键导入插件、工作流并自动创建游戏标签。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+          <button class="btn-accent-sm" onclick="document.getElementById('globalPackFile').click()">＋ 导入整合包 (.zip)</button>
+          <button class="btn-ghost-sm" onclick="openGameModal(null)">手动添加游戏空间</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  document.getElementById("queuePaneTitle").textContent = g.name + " · 队列";
+  const tasks = g.tasks || [];
+  const total = tasks.length;
+  const enabledCount = tasks.filter(t => t.enabled).length;
+  document.getElementById("queueCountChip").innerHTML = `<strong>${enabledCount}</strong>/${total}`;
+  document.getElementById("queueSummary").innerHTML = `已勾选 <strong>${enabledCount}</strong> 项 · 拖拽调整执行顺序`;
+  document.getElementById("btnToggleAll").textContent = (total > 0 && enabledCount === total) ? "全不选" : "全选";
+
+  if (total === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <svg width="42" height="42" viewBox="0 0 64 64" fill="none">
+          <ellipse cx="32" cy="32" rx="22" ry="9" stroke="var(--line-3)" stroke-width="1.4" transform="rotate(-24 32 32)"/>
+          <ellipse cx="32" cy="32" rx="22" ry="9" stroke="var(--line-3)" stroke-width="1.2" transform="rotate(30 32 32)"/>
+          <circle cx="32" cy="32" r="4" fill="var(--gold-400)"/>
+        </svg>
+        <p>「${escapeHtml(g.name)}」队列空空如也。<br>点击下方添加任务。</p>
+        <button class="btn-accent-sm" onclick="openMountModal()">＋ 挂载任务</button>
+      </div>`;
+    return;
+  }
+
+  const smap = getSchemaMap();
+  tasks.forEach((t, idx) => {
+    const sc = t.source === "workflow" ? null : smap[t.pluginTask || t.id];
+    const title = t.title || sc?.title || t.id;
+    const sub = taskDescription(t, sc?.subtitle);
+    const st = (snap.status.taskStatuses || {})[t.id] || "";
+    const isRunning = st === "running" && snap.status.running;
+
+    const card = document.createElement("div");
+    let cls = "task-card";
+    if (t.id === selectedTaskId) cls += " selected";
+    if (!t.enabled) cls += " unchecked";
+    if (isRunning) cls += " running";
+    else if (st === "done") cls += " done";
+    else if (st === "error") cls += " error";
+    card.className = cls;
+    card.draggable = false;
+
+    card.addEventListener("dragstart", (e) => {
+      if (!card.draggable) { e.preventDefault(); return; }
+      dragSrcIdx = idx; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move";
+    });
+    card.addEventListener("dragend", () => {
+      card.draggable = false;
+      card.classList.remove("dragging");
+      document.querySelectorAll(".drag-over-top, .drag-over-bottom").forEach(el => el.classList.remove("drag-over-top", "drag-over-bottom"));
+    });
+    card.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      if (dragSrcIdx === null || dragSrcIdx === idx) return;
+      card.classList.toggle("drag-over-top", dragSrcIdx > idx);
+      card.classList.toggle("drag-over-bottom", dragSrcIdx < idx);
+    });
+    card.addEventListener("dragleave", () => card.classList.remove("drag-over-top", "drag-over-bottom"));
+    card.addEventListener("drop", (e) => {
+      e.preventDefault();
+      card.draggable = false;
+      card.classList.remove("drag-over-top", "drag-over-bottom");
+      if (dragSrcIdx === null || dragSrcIdx === idx) return;
+      const moved = g.tasks.splice(dragSrcIdx, 1)[0];
+      g.tasks.splice(idx, 0, moved);
+      dragSrcIdx = null;
+      renderTaskList();
+      scheduleSave();
+    });
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".check-btn") || e.target.closest("button") || e.target.closest(".drag-handle")) return;
+      selectedTaskId = t.id;
+      if (activeTab !== "task") { activeTab = "task"; updateSegSlider(); }
+      renderTaskList();
+      renderWorkspace();
+    });
+
+    const btnIcon = isRunning
+      ? `<svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="1.8"/></svg>`
+      : `<svg viewBox="0 0 12 12"><path d="M3.2 2c-.5-.3-1.2.1-1.2.7v6.6c0 .6.7 1 1.2.7l6.2-3.3c.6-.3.6-1.1 0-1.4L3.2 2Z"/></svg>`;
+
+    card.innerHTML = `
+      <span class="drag-handle" title="按住此处拖拽调整顺序">
+        <svg viewBox="0 0 12 16"><circle cx="3.5" cy="3.5" r="1.3"/><circle cx="8.5" cy="3.5" r="1.3"/><circle cx="3.5" cy="8" r="1.3"/><circle cx="8.5" cy="8" r="1.3"/><circle cx="3.5" cy="12.5" r="1.3"/><circle cx="8.5" cy="12.5" r="1.3"/></svg>
+      </span>
+      <button type="button" class="check-btn ${t.enabled ? "checked" : ""}" role="checkbox" aria-checked="${t.enabled ? "true" : "false"}" title="勾选纳入「按顺序启动已勾选」">
+        <span class="check-box"><svg viewBox="0 0 14 14"><path d="M2.6 7.3 5.7 10.3 11.4 3.8"/></svg></span>
+      </button>
+      <div class="task-meta">
+        <div class="task-top">
+          <span class="task-title">${escapeHtml(title)}</span>
+          ${renderStatusBadge(st)}
+        </div>
+        ${sub ? `<div class="task-sub">${escapeHtml(sub)}</div>` : ""}
+      </div>
+      <button class="btn-single ${isRunning ? "is-running" : ""}" title="${isRunning ? "停止" : "仅运行「" + title + "」"}">${btnIcon}</button>
+      <div class="task-progress"></div>
+    `;
+
+    const handle = card.querySelector(".drag-handle");
+    handle.addEventListener("mousedown", () => { card.draggable = true; });
+    handle.addEventListener("mouseup", () => { card.draggable = false; });
+
+    card.querySelector(".check-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const liveG = getActiveGame();
+      const liveT = liveG && liveG.tasks.find(x => x.id === t.id);
+      if (!liveT) return;
+      liveT.enabled = !liveT.enabled;
+      renderTaskList();
+      scheduleSave();
+    });
+    card.querySelector(".btn-single").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (isRunning) stopRun();
+      else startSingle(t.id);
+    });
+    list.appendChild(card);
+  });
+  list.scrollTop = prevScroll;
+}
+
+function toggleAllTasks() {
+  const g = getActiveGame();
+  if (!g || !g.tasks.length) return;
+  const allOn = g.tasks.every(t => t.enabled);
+  g.tasks.forEach(t => { t.enabled = !allOn; });
+  renderTaskList();
+  scheduleSave();
+}
+
+function removeTaskFromQueue(taskId) {
+  const g = getActiveGame();
+  if (!g) return;
+  g.tasks = g.tasks.filter(t => t.id !== taskId);
+  if (selectedTaskId === taskId) {
+    selectedTaskId = g.tasks.length ? g.tasks[0].id : "";
+  }
+  renderTaskList();
+  renderWorkspace();
+  scheduleSave();
+  showToast("已从当前游戏队列移出（不会删除 Yotta 本地文件）");
+}
+
+/* ==================== Segmented Tabs & Workspace ==================== */
+function updateSegSlider() {
+  const tabs = document.querySelectorAll(".seg-tab");
+  const slider = document.getElementById("segSlider");
+  tabs.forEach(t => {
+    const isAct = t.dataset.tab === activeTab;
+    t.classList.toggle("active", isAct);
+    if (isAct) {
+      slider.style.width = t.offsetWidth + "px";
+      slider.style.transform = `translateX(${t.offsetLeft - 3}px)`;
+    }
+  });
+}
+
+function switchTab(tab) {
+  activeTab = tab;
+  if (tab === "logs") {
+    unreadErrors = 0;
+    document.getElementById("errBadge").classList.remove("show");
+  }
+  updateSegSlider();
+  renderWorkspace();
+}
+
+function renderWorkspace() {
+  if (!snap) return;
+  const body = document.getElementById("wsBody");
+  const actions = document.getElementById("wsActions");
+  const ticker = document.getElementById("liveTicker");
+  body.classList.toggle("log-mode", activeTab === "logs");
+  ticker.style.display = activeTab === "logs" ? "none" : "flex";
+
+  if (activeTab === "task") renderTaskParams(body, actions);
+  else if (activeTab === "global") renderPluginSettings(body, actions);
+  else renderLogTab(body, actions);
+}
+
+function renderTaskParams(body, actions) {
+  const g = getActiveGame();
+  const st = g ? (g.tasks || []).find(x => x.id === selectedTaskId) : null;
+  if (!st) {
+    actions.innerHTML = "";
+    body.innerHTML = `<div class="empty-state"><p>在左侧队列选择一项任务查看参数，或点击「＋ 挂载」添加任务。</p></div>`;
+    return;
+  }
+
+  if (st.source === "workflow") {
+    actions.innerHTML = `
+      <button class="btn-danger-sm" onclick="removeTaskFromQueue('${escapeHtml(st.id)}')">移出队列</button>
+      <button class="btn-accent-sm" onclick="startSingle('${escapeHtml(st.id)}')">▶ 单项启动</button>
+    `;
+    const prevScroll = body.scrollTop;
+    body.innerHTML = `
+      <div id="workflowParameters" style="display:flex;flex-direction:column;gap:12px;flex-shrink:0;"></div>
+      <details class="group-card card-collapse">
+        <summary class="group-head">
+          <div class="group-title-wrap">
+            <svg class="group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span class="group-title">任务卡片显示设置</span>
+          </div>
+          <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">任务卡片名称</div><div class="form-help">仅影响在星枢控台中的显示名</div></div>
+            <div class="form-ctrl"><input id="wfTitleInp" class="ctrl-input" value="${escapeHtml(st.title || "")}"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-info"><div class="form-label">简介说明</div><div class="form-help">显示在任务卡片第二行</div></div>
+            <div class="form-ctrl"><input id="wfSubInp" class="ctrl-input" value="${escapeHtml(taskDescription(st))}"></div>
+          </div>
+        </div>
+      </details>
+    `;
+    renderWorkflowParameters(document.getElementById("workflowParameters"), st.workflowId, st);
+    document.getElementById("wfTitleInp").addEventListener("change", (e) => {
+      st.title = e.target.value.trim() || st.workflowId;
+      renderTaskList(); scheduleSave();
+    });
+    document.getElementById("wfSubInp").addEventListener("change", (e) => {
+      st.subtitle = e.target.value.trim();
+      renderTaskList(); scheduleSave();
+    });
+    body.scrollTop = prevScroll;
+    return;
+  }
+
+  const smap = getSchemaMap();
+  const sc = smap[st.pluginTask || st.id];
+  if (!sc) { body.innerHTML = ""; actions.innerHTML = ""; return; }
+
+  actions.innerHTML = `
+    <button class="btn-danger-sm" onclick="removeTaskFromQueue('${escapeHtml(st.id)}')">移出队列</button>
+    <button class="btn-accent-sm" onclick="startSingle('${escapeHtml(st.id)}')">▶ 单项启动</button>
+  `;
+  const prevScroll = body.scrollTop;
+  body.innerHTML = `
+    <div class="group-card">
+      <div class="group-head">
+        <div>
+          <div class="group-title-wrap">
+            <svg class="group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <span class="group-title">${escapeHtml(sc.title)}</span>
+          </div>
+          <div class="group-sub">${escapeHtml(sc.subtitle)}</div>
+        </div>
+        <span class="overline">PARAMETERS</span>
+      </div>
+      <div id="taskFields"></div>
+    </div>
+  `;
+
+  const grid = document.getElementById("taskFields");
+  sc.fields.forEach(f => {
+    if (f.visibleWhen && st.params[f.visibleWhen.field] !== f.visibleWhen.equals) return;
+    const val = st.params[f.key] !== undefined ? st.params[f.key] : f.default;
+    const row = document.createElement("div");
+    row.className = "form-row";
+    let ctrl = "";
+    if (f.type === "boolean") {
+      ctrl = `<label class="sw"><input type="checkbox" ${val ? "checked" : ""}><span class="sw-track"><span class="sw-thumb"></span></span></label>`;
+    } else if (f.type === "select") {
+      const opts = (f.options || []).map(o => `<option value="${escapeHtml(String(o.value))}" ${String(o.value) === String(val) ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("");
+      ctrl = `<select class="ctrl-select">${opts}</select>`;
+    } else if (f.type === "integer" || f.type === "number") {
+      const step = f.step || (f.type === "integer" ? 1 : 0.1);
+      ctrl = `<input class="ctrl-input tnum" type="number" value="${val}" ${f.min != null ? `min="${f.min}"` : ""} ${f.max != null ? `max="${f.max}"` : ""} step="${step}">`;
+    } else {
+      ctrl = `<input class="ctrl-input" type="text" value="${escapeHtml(val ?? "")}">`;
+    }
+    row.innerHTML = `
+      <div class="form-info">
+        <div class="form-label">${escapeHtml(f.label)}</div>
+        ${f.description ? `<div class="form-help">${escapeHtml(f.description)}</div>` : ""}
+      </div>
+      <div class="form-ctrl">${ctrl}</div>
+    `;
+    const inp = row.querySelector("input, select");
+    inp.addEventListener("change", (e) => {
+      if (f.type === "boolean") st.params[f.key] = e.target.checked;
+      else if (f.type === "integer") st.params[f.key] = parseInt(e.target.value, 10) || 0;
+      else if (f.type === "number") st.params[f.key] = parseFloat(e.target.value) || 0;
+      else if (f.type === "select" && typeof f.default === "number") st.params[f.key] = Number(e.target.value);
+      else st.params[f.key] = e.target.value;
+      renderTaskParams(body, actions);
+      scheduleSave();
+    });
+    grid.appendChild(row);
+  });
+  body.scrollTop = prevScroll;
+}
+
+/* ==================== Log Terminal ==================== */
+function renderLogTab(body, actions) {
+  actions.innerHTML = `
+    <button class="btn-ghost-sm" onclick="copyLogs()">复制</button>
+    <button class="btn-ghost-sm" onclick="clearLogs()">清空</button>
+  `;
+  const g = getActiveGame();
+  body.innerHTML = `
+    <div id="logTerminal" class="log-terminal ${logForceDark ? "force-dark" : ""}">
+      <div class="log-toolbar">
+        <div class="log-dots"><i></i><i></i><i></i><span class="log-title">运行日志${g ? " · " + escapeHtml(g.name) : ""}</span></div>
+        <div class="log-controls">
+          <select class="log-filter" onchange="logFilter=this.value;paintLogs(true)">
+            <option value="all" ${logFilter==="all"?"selected":""}>ALL</option>
+            <option value="info" ${logFilter==="info"?"selected":""}>INFO</option>
+            <option value="warn" ${logFilter==="warn"?"selected":""}>WARN</option>
+            <option value="error" ${logFilter==="error"?"selected":""}>ERR</option>
+          </select>
+          <button id="btnAutoScroll" class="icon-btn ${logAutoScroll?"active":""}" onclick="logAutoScroll=!logAutoScroll;this.classList.toggle('active',logAutoScroll);if(logAutoScroll)paintLogs(true);" title="自动滚动到底部">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+          </button>
+          <button class="icon-btn ${logForceDark?"active":""}" onclick="logForceDark=!logForceDark;localStorage.setItem('astralhub_log_dark',logForceDark?'1':'0');this.classList.toggle('active',logForceDark);document.getElementById('logTerminal').classList.toggle('force-dark',logForceDark);" title="亮色模式下强制深色终端">
+            <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="logViewport" class="log-viewport"></div>
+    </div>
+  `;
+  paintLogs(true);
+}
+
+function paintLogs(force = false) {
+  const vp = document.getElementById("logViewport");
+  if (!vp || !snap) return;
+  const logs = snap.logs || [];
+  const filtered = logFilter === "all" ? logs : logs.filter(l => (l.level || "info") === logFilter);
+  const rows = filtered.map(l => {
+    const lvl = (l.level || "info").toLowerCase();
+    const label = lvl === "error" ? "ERR" : lvl === "warn" ? "WARN" : "INFO";
+    const msg = escapeHtml(l.text).replace(/([「\[][^」\]]+[」\]])/g, '<span class="log-tag">$1</span>');
+    return `<div class="log-row lvl-${lvl}"><span class="log-time">${escapeHtml(l.time)}</span><span class="log-lvl">${label}</span><span class="log-msg">${msg}</span></div>`;
+  }).join("");
+  vp.innerHTML = rows + (snap.status && snap.status.running ? `<div class="log-cursor">▍</div>` : "");
+  if (force || logAutoScroll) vp.scrollTop = vp.scrollHeight;
+}
+
+async function copyLogs() {
+  if (!snap || !snap.logs) return;
+  const txt = snap.logs.map(l => `[${l.time}] [${(l.level || "INFO").toUpperCase()}] ${l.text}`).join("\n");
+  try { await navigator.clipboard.writeText(txt); showToast("已复制运行日志到剪贴板"); } catch { showToast("复制失败", "warn"); }
+}
+
+
+/* ==================== Connections ==================== */
+function closeEngineSettings() {
+  document.getElementById("engineModalBackdrop").classList.remove("open");
+}
+
+async function engineSettings(fill = false) {
+  const state = await api("/api/console/engine");
+  engineInfo = state;
+  if (fill) {
+    document.getElementById("engineCLIPath").value = state.settings.cliPath;
+    document.getElementById("engineDataRoot").value = state.settings.dataRoot;
+    document.getElementById("engineDispatchID").value = state.settings.dispatchId;
+  }
+  const detail = document.getElementById("engineConnectionDetail");
+  const cliNote = state.resolvedCli ? `（${state.resolvedCli}）` : "";
+  detail.textContent = state.message || (state.state === "online"
+    ? (state.owned ? "已连接内置/托管的 Yotta 引擎" + cliNote : "已连接已有的 Yotta 引擎")
+    : state.state === "editor" ? "Yotta 编辑器运行中；关闭编辑器窗口后星枢将自动恢复引擎连接"
+    : state.state === "connecting" ? "正在连接 Yotta 引擎…" : "Yotta 引擎离线");
+  const btnEditor = document.getElementById("btnOpenEditor");
+  if (btnEditor) {
+    btnEditor.disabled = !state.editorAvailable || !!state.editorRunning;
+    btnEditor.textContent = state.editorRunning ? "Yotta 编辑器运行中" : "打开 Yotta 编辑器";
+    btnEditor.title = !state.editorAvailable
+      ? "未检测到 Yotta.exe，请检查引擎目录"
+      : state.editorRunning
+      ? "关闭编辑器窗口后星枢会自动恢复引擎连接"
+      : "暂时释放引擎锁并启动 Yotta 图形界面编辑器";
+  }
+}
+
+async function openEngineSettings() {
+  try {
+    await engineSettings(true);
+    document.getElementById("engineModalBackdrop").classList.add("open");
+    document.getElementById("engineCLIPath").focus();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function openYottaEditor() {
+  try {
+    closeMountModal();
+    closeEngineSettings();
+    showToast("正在切换到 Yotta 工作流编辑器…");
+    const res = await api("/api/console/engine/open-editor", "POST");
+    showToast(res.message || "已启动 Yotta 编辑器");
+    await engineSettings();
+    await pollStatus();
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+async function retryEngine() {
+  try {
+    await api("/api/console/engine/retry", "POST");
+    document.getElementById("engineConnectionDetail").textContent = "已发出重试请求";
+    await pollStatus();
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+document.getElementById("engineSettingsForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    await api("/api/console/engine/settings", "POST", {
+      cliPath: document.getElementById("engineCLIPath").value,
+      dataRoot: document.getElementById("engineDataRoot").value,
+      dispatchId: document.getElementById("engineDispatchID").value
+    });
+    await engineSettings();
+  } catch (e) { showToast(e.message, "error"); }
+});
+
+function renderRuntimeChrome() {
+  if (!snap) return;
+  const st = snap.status;
+  const pill = document.getElementById("enginePill");
+  const engineTxt = document.getElementById("engineText");
+  const activeTask = snap.state.games?.find(g => g.id === st.activeGameId)?.tasks?.find(t => t.id === st.activeTaskId);
+
+  const editorMode = !!(engineInfo && (engineInfo.state === "editor" || engineInfo.editorRunning));
+  const connecting = !!(engineInfo && engineInfo.state === "connecting");
+
+  if (st.running) {
+    pill.className = "engine-pill online";
+    engineTxt.textContent = `执行中 · ${activeTask?.title || "运行中"}`;
+  } else if (st.engineHubConnected) {
+    pill.className = "engine-pill online";
+    engineTxt.textContent = "引擎在线";
+  } else if (editorMode) {
+    pill.className = "engine-pill standby";
+    engineTxt.textContent = "Yotta 编辑器运行中";
+  } else if (connecting) {
+    pill.className = "engine-pill standby";
+    engineTxt.textContent = "引擎启动中";
+  } else {
+    pill.className = "engine-pill offline";
+    engineTxt.textContent = "引擎离线";
+  }
+  const yottaStateLabel = st.engineHubConnected ? "在线" : editorMode ? "编辑器模式" : connecting ? "启动中" : "未连接";
+  const dispatchStateLabel = st.dispatchConnected ? "在线" : st.companionReady ? "待机" : "未连接";
+  pill.title = `星枢控台：在线\nYotta 引擎：${yottaStateLabel}\n桥接调度：${dispatchStateLabel}\n点击配置引擎或打开 Yotta 编辑器`;
+
+  const setChip = (chipId, textId, mode, text) => {
+    const chip = document.getElementById(chipId);
+    const lbl = document.getElementById(textId);
+    if (chip) chip.className = "status-chip " + mode;
+    if (lbl) lbl.textContent = text;
+  };
+  setChip("chipHub", "hubText", "ok", "在线");
+  setChip("chipYotta", "yottaModalText", st.engineHubConnected ? "ok" : (editorMode || connecting) ? "warn" : "off", yottaStateLabel);
+  setChip("chipDispatch", "dispatchText", st.dispatchConnected ? "ok" : st.companionReady ? "warn" : "off", dispatchStateLabel);
+
+  const btnStart = document.getElementById("btnStartAll");
+  const btnStop = document.getElementById("btnStop");
+  btnStop.disabled = !st.running;
+  if (st.running) {
+    btnStart.disabled = true;
+    btnStart.classList.add("running-state");
+    const totalQ = 1 + (st.queuedTaskIds ? st.queuedTaskIds.length : 0);
+    btnStart.innerHTML = `<svg class="spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span class="tnum">运行中${totalQ > 1 ? ` (余 ${totalQ} 项)` : ""}</span>`;
+  } else {
+    btnStart.disabled = false;
+    btnStart.classList.remove("running-state");
+    btnStart.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M4.2 2.4c-.7-.4-1.7.1-1.7 1v9.2c0 .9 1 1.4 1.7 1l8.6-4.6c.8-.4.8-1.6 0-2L4.2 2.4Z"/></svg><span>按顺序启动已勾选</span>`;
+  }
+
+  const logs = snap.logs || [];
+  const lastLog = logs.length ? logs[logs.length - 1] : null;
+  document.getElementById("tickerDot").classList.toggle("active", !!st.running);
+  document.getElementById("tickerText").textContent = st.running
+    ? [activeTask?.title || st.activeTaskId, st.activeStage].filter(Boolean).join(" · ")
+    : lastLog ? `[${lastLog.time}] ${lastLog.text}` : (st.lastMessage || "就绪");
+
+  logs.forEach(l => {
+    if ((l.level || "").toLowerCase() === "error" && !seenErrorIds.has(l.id)) {
+      seenErrorIds.add(l.id);
+      if (activeTab !== "logs") {
+        unreadErrors++;
+        const b = document.getElementById("errBadge");
+        b.textContent = unreadErrors > 99 ? "99+" : String(unreadErrors);
+        b.classList.add("show");
+      }
+    }
+  });
+  const latest = logs.length ? logs[logs.length - 1].id : 0;
+  if (latest !== lastLogId || logs.length === 0) {
+    lastLogId = latest;
+    if (activeTab === "logs") paintLogs(false);
+  }
+}
+
+function renderAll() {
+  ensureSelectedTask();
+  renderGameRail();
+  renderTaskList();
+  renderWorkspace();
+  renderRuntimeChrome();
+  requestAnimationFrame(updateSegSlider);
+}
+
+/* ==================== Actions ==================== */
+async function startAll() {
+  try {
+    const g = getActiveGame();
+    await saveQueuedWorkflowParameters((g?.tasks || []).filter(task => task.enabled));
+    snap.state.tasks = g ? g.tasks : [];
+    await api("/api/console/state", "POST", snap.state);
+    const res = await api("/api/console/start-all", "POST", {});
+    snap.status = res.status; snap.logs = res.logs;
+    renderGameRail(); renderTaskList(); renderRuntimeChrome();
+    showToast("已启动勾选的任务队列");
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function startSingle(id) {
+  try {
+    const g = getActiveGame();
+    await saveQueuedWorkflowParameters((g?.tasks || []).filter(task => task.id === id));
+    snap.state.tasks = g ? g.tasks : [];
+    await api("/api/console/state", "POST", snap.state);
+    const res = await api("/api/console/start-single", "POST", { taskId: id });
+    snap.status = res.status; snap.logs = res.logs;
+    renderGameRail(); renderTaskList(); renderRuntimeChrome();
+    showToast("已启动单项任务");
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function stopRun() {
+  try {
+    const res = await api("/api/console/stop", "POST", {});
+    snap.status = res.status; snap.logs = res.logs;
+    renderGameRail(); renderTaskList(); renderRuntimeChrome();
+    showToast("已发送停止信号", "warn");
+  } catch (e) { showToast(e.message, "error"); }
+}
+
+async function clearLogs() {
+  try {
+    const res = await api("/api/console/clear-logs", "POST", {});
+    snap.status = res.status; snap.logs = res.logs;
+    lastLogId = -1; unreadErrors = 0;
+    document.getElementById("errBadge").classList.remove("show");
+    if (activeTab === "logs") paintLogs(true);
+    renderRuntimeChrome();
+  } catch (e) { showToast("清空失败：" + e.message, "error"); }
+}
+
+async function pollStatus() {
+  try {
+    const fresh = await api("/api/console/snapshot");
+    if (!snap) {
+      snap = fresh;
+      renderAll();
+    } else {
+      const {teamOverride} = snap.state.global;
+      snap.status = fresh.status;
+      snap.logs = fresh.logs;
+      snap.state.global = {...fresh.state.global, teamOverride};
+      const sig = JSON.stringify({ r: fresh.status.running, g: fresh.status.activeGameId, a: fresh.status.activeTaskId, s: fresh.status.taskStatuses });
+      if (sig !== lastRenderedStatusSig) {
+        lastRenderedStatusSig = sig;
+        renderGameRail();
+        renderTaskList();
+      }
+      renderRuntimeChrome();
+    }
+    if (document.getElementById("engineModalBackdrop").classList.contains("open") || !fresh.status.engineHubConnected || !engineInfo) {
+      try {
+        await engineSettings();
+        renderRuntimeChrome();
+      } catch {}
+    }
+  } catch (e) {
+    const pill = document.getElementById("enginePill");
+    pill.className = "engine-pill offline";
+    document.getElementById("engineText").textContent = "控台离线";
+    const chipHub = document.getElementById("chipHub");
+    if (chipHub) chipHub.className = "status-chip off";
+    const hubText = document.getElementById("hubText");
+    if (hubText) hubText.textContent = "离线";
+  }
+}
+
+/* ==================== GitHub Release Updater ==================== */
+function fmtMB(bytes) {
+  if (!bytes || bytes <= 0) return "0 MB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function renderUpdaterUI(st, fillInputs = false) {
+  if (!st) return;
+  updaterInfo = st;
+  const dot = document.getElementById("updateDot");
+  if (dot) dot.classList.toggle("show", !!st.hasUpdate || st.state === "ready");
+
+  if (fillInputs && st.config) {
+    document.getElementById("updRepoInp").value = st.config.repo || "";
+    document.getElementById("updMirrorInp").value = st.config.mirrorUrl || "";
+    document.getElementById("updAutoCheckInp").checked = st.config.autoCheck !== false;
+    document.getElementById("updPreInp").checked = !!st.config.includePrerelease;
+    if (!st.config.repo) {
+      document.getElementById("updConfigDetails").open = true;
+    }
+  }
+
+  const cur = "v" + String(st.currentVersion || "").replace(/^v/i, "");
+  const titleEl = document.getElementById("updTitle");
+  const msgEl = document.getElementById("updMessage");
+  const badge = document.getElementById("updBadge");
+  const notesWrap = document.getElementById("updNotesWrap");
+  const notesEl = document.getElementById("updNotes");
+  const progWrap = document.getElementById("updProgressWrap");
+  const btnCheck = document.getElementById("btnCheckUpdate");
+  const btnDl = document.getElementById("btnDownloadUpdate");
+  const btnInst = document.getElementById("btnInstallUpdate");
+
+  if (!titleEl) return;
+  titleEl.textContent = st.release && st.hasUpdate
+    ? `${cur} → ${st.release.tagName}`
+    : `当前版本 ${cur}`;
+  msgEl.textContent = st.message || (st.config?.repo ? `更新源：github.com/${st.config.repo}` : "请先在下方「更新源设置」填写你的 GitHub 仓库");
+
+  const badgeMap = {
+    idle:        ["待检查", "st-stopped"],
+    checking:    ["检查中", "st-queued"],
+    up_to_date:  ["已是最新", "st-done"],
+    available:   ["有新版本", "st-paused"],
+    downloading: ["下载中", "st-running"],
+    verifying:   ["校验中", "st-queued"],
+    ready:       ["可安装", "st-done"],
+    installing:  ["安装中", "st-running"],
+    error:       ["检查异常", "st-error"],
+  };
+  const [bText, bCls] = badgeMap[st.state] || badgeMap.idle;
+  badge.className = "st-badge " + bCls;
+  badge.textContent = bText;
+
+  if (st.release && st.release.notes) {
+    notesWrap.style.display = "block";
+    notesEl.textContent = st.release.notes;
+  } else {
+    notesWrap.style.display = "none";
+  }
+
+  const showProg = st.state === "downloading" || st.state === "verifying" || st.state === "ready";
+  progWrap.classList.toggle("show", showProg);
+  if (showProg) {
+    const pct = Math.max(0, Math.min(100, st.percent || 0));
+    document.getElementById("updBarFill").style.width = pct + "%";
+    document.getElementById("updBarText").textContent = st.state === "verifying" ? "SHA-256 校验中…" : pct + "%";
+    document.getElementById("updBarBytes").textContent = `${fmtMB(st.downloadedBytes)} / ${fmtMB(st.totalBytes)}`;
+  }
+
+  btnCheck.disabled = st.state === "checking" || st.state === "downloading" || st.state === "verifying";
+  btnDl.style.display = (st.hasUpdate && st.state === "available") ? "inline-flex" : "none";
+  btnInst.style.display = (st.state === "ready") ? "inline-flex" : "none";
+
+  if (st.state === "downloading" || st.state === "verifying") {
+    if (!updaterPollTimer) {
+      updaterPollTimer = setInterval(async () => {
+        try {
+          const fresh = await api("/api/console/updater/status");
+          renderUpdaterUI(fresh, false);
+          if (fresh.state !== "downloading" && fresh.state !== "verifying") {
+            clearInterval(updaterPollTimer);
+            updaterPollTimer = null;
+          }
+        } catch {}
+      }, 300);
+    }
+  } else if (updaterPollTimer) {
+    clearInterval(updaterPollTimer);
+    updaterPollTimer = null;
+  }
+}
+
+async function openUpdateModal() {
+  try {
+    const st = await api("/api/console/updater/status");
+    renderUpdaterUI(st, true);
+    document.getElementById("updateModalBackdrop").classList.add("open");
+  } catch (e) {
+    showToast("读取更新状态失败：" + e.message, "error");
+  }
+}
+
+function closeUpdateModal() {
+  document.getElementById("updateModalBackdrop").classList.remove("open");
+}
+
+async function saveUpdaterConfig() {
+  try {
+    const st = await api("/api/console/updater/config", "POST", {
+      repo: document.getElementById("updRepoInp").value,
+      mirrorUrl: document.getElementById("updMirrorInp").value,
+      autoCheck: document.getElementById("updAutoCheckInp").checked,
+      includePrerelease: document.getElementById("updPreInp").checked,
+    });
+    renderUpdaterUI(st, true);
+    showToast("更新源配置已保存");
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+async function checkForUpdates() {
+  try {
+    const repo = document.getElementById("updRepoInp").value.trim();
+    if (repo !== (updaterInfo?.config?.repo || "")) {
+      await saveUpdaterConfig();
+    }
+    document.getElementById("updMessage").textContent = "正在连接 GitHub Releases 检查更新…";
+    const st = await api("/api/console/updater/check", "POST");
+    renderUpdaterUI(st, false);
+    if (st.hasUpdate) showToast(`发现新版本 ${st.release?.tagName || ""}`);
+    else showToast("当前已是最新版本");
+  } catch (e) {
+    try {
+      const st = await api("/api/console/updater/status");
+      renderUpdaterUI(st, false);
+    } catch {}
+    showToast(e.message, "warn");
+  }
+}
+
+async function downloadUpdate() {
+  try {
+    const st = await api("/api/console/updater/download", "POST");
+    renderUpdaterUI(st, false);
+    showToast("已开始后台下载更新安装包");
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+async function installUpdate() {
+  try {
+    const res = await api("/api/console/updater/install", "POST");
+    showToast(res.message || "已启动更新安装程序");
+    closeUpdateModal();
+  } catch (e) {
+    showToast(e.message, "error");
+  }
+}
+
+async function syncUpdaterBadge() {
+  try {
+    const st = await api("/api/console/updater/status");
+    renderUpdaterUI(st, false);
+  } catch {}
+}
+
+initTheme();
+window.addEventListener("resize", updateSegSlider);
+pollStatus();
+setInterval(pollStatus, 1000);
+setTimeout(syncUpdaterBadge, 8000);
+setInterval(syncUpdaterBadge, 60000);
+</script>
+</body>
+</html>

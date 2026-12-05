@@ -1,0 +1,8 @@
+/node_modules/
+/src-tauri/target/
+/src-tauri/binaries/*.exe
+/src-tauri/resources/yotta/
+/yotta/
+/build/
+/*.exe
+/*.dll
