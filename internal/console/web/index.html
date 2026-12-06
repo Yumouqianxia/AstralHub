@@ -3348,7 +3348,7 @@ function renderUpdaterUI(st, fillInputs = false) {
         ? st.channels
         : [{ id: "github", label: "GitHub 官方源", description: "仅允许内置官方渠道，强制 Ed25519 签名 + SHA-256 校验", available: true }];
       sel.innerHTML = channels.map((ch) =>
-        `<option value="${esc(ch.id)}" ${ch.available ? "" : "disabled"}>${esc(ch.label)}</option>`
+        `<option value="${escapeHtml(ch.id)}" ${ch.available ? "" : "disabled"}>${escapeHtml(ch.label)}</option>`
       ).join("");
       sel.value = st.config.channel || "github";
       const curCh = channels.find((c) => c.id === sel.value) || channels[0];
