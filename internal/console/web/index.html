@@ -873,13 +873,17 @@
   .btn-modal-primary {
     height: 34px; padding: 0 16px; border-radius: var(--r-sm); border: none;
     background: var(--accent-grad); color: var(--text-on-accent);
-    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap; cursor: pointer;
   }
   .btn-modal-primary:hover { filter: brightness(1.06); }
   .btn-modal-cancel {
     height: 34px; padding: 0 14px; border-radius: var(--r-sm);
     border: 1px solid var(--line-2); background: var(--bg-4); color: var(--text-2);
-    font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap; cursor: pointer;
   }
   .btn-modal-cancel:hover { color: var(--text-1); border-color: var(--line-3); }
 
@@ -962,10 +966,38 @@
   }
   .upd-ver-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .upd-notes {
-    max-height: 150px; overflow-y: auto; padding: 10px 12px; border-radius: var(--r-sm);
+    max-height: 220px; overflow-y: auto; padding: 12px 14px; border-radius: var(--r-sm);
     background: var(--bg-inset); border: 1px solid var(--line-1);
-    font-size: 12px; line-height: 18px; color: var(--text-2); white-space: pre-wrap; word-break: break-word;
+    font-size: 12.5px; line-height: 1.65; color: var(--text-2); word-break: break-word;
   }
+  .upd-notes > :first-child { margin-top: 0; }
+  .upd-notes > :last-child { margin-bottom: 0; }
+  .upd-notes h1, .upd-notes h2 {
+    font-size: 14px; font-weight: 700; color: var(--text-1);
+    margin: 12px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line-1);
+  }
+  .upd-notes h3, .upd-notes h4 {
+    font-size: 12.5px; font-weight: 600; color: var(--accent); margin: 10px 0 4px;
+  }
+  .upd-notes p { margin: 4px 0 8px; }
+  .upd-notes ul, .upd-notes ol { margin: 4px 0 8px; padding-left: 18px; }
+  .upd-notes li { margin: 3px 0; }
+  .upd-notes li::marker { color: var(--text-3); }
+  .upd-notes strong { color: var(--text-1); font-weight: 600; }
+  .upd-notes em { font-style: italic; color: var(--text-1); }
+  .upd-notes code {
+    font-family: var(--font-mono); font-size: 11.5px;
+    padding: 1px 5px; border-radius: 4px;
+    background: var(--bg-4); border: 1px solid var(--line-2); color: var(--text-1);
+  }
+  .upd-notes blockquote {
+    margin: 6px 0; padding: 4px 10px;
+    border-left: 3px solid var(--line-accent); background: var(--accent-soft);
+    border-radius: 0 var(--r-xs) var(--r-xs) 0; color: var(--text-2);
+  }
+  .upd-notes hr { border: none; border-top: 1px solid var(--line-2); margin: 10px 0; }
+  .upd-notes a { color: var(--accent); text-decoration: none; }
+  .upd-notes a:hover { text-decoration: underline; }
   .upd-progress-wrap { display: none; flex-direction: column; gap: 6px; }
   .upd-progress-wrap.show { display: flex; }
   .upd-bar { height: 7px; border-radius: var(--r-pill); background: var(--bg-inset); border: 1px solid var(--line-1); overflow: hidden; }
@@ -1331,11 +1363,11 @@
   </div>
 </div>
 
-<!-- ==================== Modal 3: GitHub Release 热更新 ==================== -->
+<!-- ==================== Modal 3: 官方渠道热更新 ==================== -->
 <div id="updateModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeUpdateModal()">
   <div class="modal" style="width:560px;">
     <div class="modal-head">
-      <div class="modal-title">软件更新 · GitHub Release</div>
+      <div class="modal-title">软件更新 · 官方发布渠道</div>
       <button type="button" class="icon-btn" onclick="closeUpdateModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
     <div class="modal-body">
@@ -1343,7 +1375,7 @@
         <div class="upd-ver-row">
           <div>
             <div style="font-size:13.5px;font-weight:600;color:var(--text-1);" id="updTitle">当前版本</div>
-            <div style="font-size:12px;color:var(--text-3);margin-top:2px;" id="updMessage">点击下方「检查更新」拉取最新 GitHub Release</div>
+            <div style="font-size:12px;color:var(--text-3);margin-top:2px;" id="updMessage">点击下方「检查更新」从官方渠道拉取最新版本</div>
           </div>
           <span id="updBadge" class="st-badge st-stopped">待检查</span>
         </div>
@@ -1361,30 +1393,22 @@
         <summary class="group-head">
           <div class="group-title-wrap">
             <svg class="group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-            <span class="group-title">更新源设置</span>
+            <span class="group-title">更新渠道与安全设置</span>
           </div>
           <svg class="collapse-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </summary>
         <div>
           <div class="form-row">
-            <div class="form-info"><div class="form-label">GitHub 仓库</div><div class="form-help">填写 owner/repo 或仓库链接</div></div>
-            <div class="form-ctrl"><input id="updRepoInp" class="ctrl-input" placeholder="例如：YourName/AstralHub"></div>
-          </div>
-          <div class="form-row">
-            <div class="form-info"><div class="form-label">加速镜像前缀（可选）</div><div class="form-help">留空直连 GitHub，不可用时自动回退直连</div></div>
-            <div class="form-ctrl"><input id="updMirrorInp" class="ctrl-input" placeholder="如 https://gh-proxy.com/"></div>
+            <div class="form-info"><div class="form-label">官方下载渠道</div><div class="form-help" id="updChannelDesc">仅允许从内置官方白名单渠道拉取，强制 Ed25519 签名 + SHA-256 校验</div></div>
+            <div class="form-ctrl"><select id="updChannelSel" class="ctrl-select" onchange="saveUpdaterConfig()"></select></div>
           </div>
           <div class="form-row">
             <div class="form-info"><div class="form-label">启动时自动检查更新</div><div class="form-help">发现新版后在左下角版本号旁显示提示点</div></div>
-            <div class="form-ctrl"><label class="sw"><input id="updAutoCheckInp" type="checkbox" checked><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
+            <div class="form-ctrl"><label class="sw"><input id="updAutoCheckInp" type="checkbox" checked onchange="saveUpdaterConfig()"><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
           </div>
           <div class="form-row">
             <div class="form-info"><div class="form-label">接收预发布版本</div><div class="form-help">开启后同时检测 Pre-release 测试版</div></div>
-            <div class="form-ctrl"><label class="sw"><input id="updPreInp" type="checkbox"><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
-          </div>
-          <div class="form-row" style="justify-content:flex-end;">
-            <div class="form-info"><div class="form-help">也可在构建前写入 release.config.json 固化默认仓库</div></div>
-            <div class="form-ctrl"><button type="button" class="btn-accent-sm" onclick="saveUpdaterConfig()">保存更新配置</button></div>
+            <div class="form-ctrl"><label class="sw"><input id="updPreInp" type="checkbox" onchange="saveUpdaterConfig()"><span class="sw-track"><span class="sw-thumb"></span></span></label></div>
           </div>
         </div>
       </details>
@@ -3052,6 +3076,78 @@ function fmtMB(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
+function formatInlineMarkdown(raw) {
+  let s = escapeHtml(raw);
+  const codeSpans = [];
+  s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+    const idx = codeSpans.length;
+    codeSpans.push(`<code>${code}</code>`);
+    return `\u0000CODE${idx}\u0000`;
+  });
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  s = s.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, "$1<em>$2</em>");
+  s = s.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || "");
+  return s;
+}
+
+function renderReleaseMarkdown(md) {
+  const lines = String(md || "").replace(/\r\n?/g, "\n").split("\n");
+  const out = [];
+  let listTag = "";
+  let inQuote = false;
+  const closeList = () => { if (listTag) { out.push(`</${listTag}>`); listTag = ""; } };
+  const closeQuote = () => { if (inQuote) { out.push("</blockquote>"); inQuote = false; } };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      closeList();
+      closeQuote();
+      continue;
+    }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      closeList();
+      closeQuote();
+      out.push("<hr>");
+      continue;
+    }
+    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      closeList();
+      closeQuote();
+      const lvl = heading[1].length;
+      out.push(`<h${lvl}>${formatInlineMarkdown(heading[2])}</h${lvl}>`);
+      continue;
+    }
+    const quote = trimmed.match(/^>\s?(.*)$/);
+    if (quote) {
+      closeList();
+      if (!inQuote) { out.push("<blockquote>"); inQuote = true; }
+      out.push(`<p>${formatInlineMarkdown(quote[1])}</p>`);
+      continue;
+    }
+    closeQuote();
+    const ul = trimmed.match(/^[-*+]\s+(.+)$/);
+    if (ul) {
+      if (listTag !== "ul") { closeList(); out.push("<ul>"); listTag = "ul"; }
+      out.push(`<li>${formatInlineMarkdown(ul[1])}</li>`);
+      continue;
+    }
+    const ol = trimmed.match(/^\d+\.\s+(.+)$/);
+    if (ol) {
+      if (listTag !== "ol") { closeList(); out.push("<ol>"); listTag = "ol"; }
+      out.push(`<li>${formatInlineMarkdown(ol[1])}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p>${formatInlineMarkdown(trimmed)}</p>`);
+  }
+  closeList();
+  closeQuote();
+  return out.join("");
+}
+
 function renderUpdaterUI(st, fillInputs = false) {
   if (!st) return;
   updaterInfo = st;
@@ -3059,13 +3155,21 @@ function renderUpdaterUI(st, fillInputs = false) {
   if (dot) dot.classList.toggle("show", !!st.hasUpdate || st.state === "ready");
 
   if (fillInputs && st.config) {
-    document.getElementById("updRepoInp").value = st.config.repo || "";
-    document.getElementById("updMirrorInp").value = st.config.mirrorUrl || "";
+    const sel = document.getElementById("updChannelSel");
+    if (sel) {
+      const channels = Array.isArray(st.channels) && st.channels.length
+        ? st.channels
+        : [{ id: "github", label: "GitHub 官方源", description: "仅允许内置官方渠道，强制 Ed25519 签名 + SHA-256 校验", available: true }];
+      sel.innerHTML = channels.map((ch) =>
+        `<option value="${esc(ch.id)}" ${ch.available ? "" : "disabled"}>${esc(ch.label)}</option>`
+      ).join("");
+      sel.value = st.config.channel || "github";
+      const curCh = channels.find((c) => c.id === sel.value) || channels[0];
+      const descEl = document.getElementById("updChannelDesc");
+      if (descEl && curCh && curCh.description) descEl.textContent = curCh.description;
+    }
     document.getElementById("updAutoCheckInp").checked = st.config.autoCheck !== false;
     document.getElementById("updPreInp").checked = !!st.config.includePrerelease;
-    if (!st.config.repo) {
-      document.getElementById("updConfigDetails").open = true;
-    }
   }
 
   const cur = "v" + String(st.currentVersion || "").replace(/^v/i, "");
@@ -3083,7 +3187,8 @@ function renderUpdaterUI(st, fillInputs = false) {
   titleEl.textContent = st.release && st.hasUpdate
     ? `${cur} → ${st.release.tagName}`
     : `当前版本 ${cur}`;
-  msgEl.textContent = st.message || (st.config?.repo ? `更新源：github.com/${st.config.repo}` : "请先在下方「更新源设置」填写你的 GitHub 仓库");
+  const activeCh = (st.channels || []).find((c) => c.id === st.config?.channel);
+  msgEl.textContent = st.message || (activeCh ? `当前渠道：${activeCh.label} · 已启用 Ed25519 + SHA-256 强制校验` : "已启用官方渠道签名与 SHA-256 强制校验");
 
   const badgeMap = {
     idle:        ["待检查", "st-stopped"],
@@ -3102,7 +3207,7 @@ function renderUpdaterUI(st, fillInputs = false) {
 
   if (st.release && st.release.notes) {
     notesWrap.style.display = "block";
-    notesEl.textContent = st.release.notes;
+    notesEl.innerHTML = renderReleaseMarkdown(st.release.notes);
   } else {
     notesWrap.style.display = "none";
   }
@@ -3155,14 +3260,14 @@ function closeUpdateModal() {
 
 async function saveUpdaterConfig() {
   try {
+    const sel = document.getElementById("updChannelSel");
     const st = await api("/api/console/updater/config", "POST", {
-      repo: document.getElementById("updRepoInp").value,
-      mirrorUrl: document.getElementById("updMirrorInp").value,
+      channel: sel ? sel.value : "github",
       autoCheck: document.getElementById("updAutoCheckInp").checked,
       includePrerelease: document.getElementById("updPreInp").checked,
     });
     renderUpdaterUI(st, true);
-    showToast("更新源配置已保存");
+    showToast("更新设置已保存");
   } catch (e) {
     showToast(e.message, "error");
   }
@@ -3170,11 +3275,7 @@ async function saveUpdaterConfig() {
 
 async function checkForUpdates() {
   try {
-    const repo = document.getElementById("updRepoInp").value.trim();
-    if (repo !== (updaterInfo?.config?.repo || "")) {
-      await saveUpdaterConfig();
-    }
-    document.getElementById("updMessage").textContent = "正在连接 GitHub Releases 检查更新…";
+    document.getElementById("updMessage").textContent = "正在从官方渠道检查更新并校验签名…";
     const st = await api("/api/console/updater/check", "POST");
     renderUpdaterUI(st, false);
     if (st.hasUpdate) showToast(`发现新版本 ${st.release?.tagName || ""}`);

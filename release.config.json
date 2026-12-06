@@ -1,4 +1,7 @@
 {
   "githubRepo": "Yumouqianxia/AstralHub",
-  "mirrorUrl": ""
+  "cnbReleaseBaseUrl": "",
+  "releasePublicKeys": [
+    "tyT2zxHD4xev4M9Qj1cMXPICVXWaJD0watCpkB33rp0="
+  ]
 }

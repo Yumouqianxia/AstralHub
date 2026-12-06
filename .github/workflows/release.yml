@@ -1,0 +1,205 @@
+name: Build and Release AstralHub (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to publish (e.g. v1.0.5; leave empty to use v<tauri.conf.json version>)'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark GitHub Release as pre-release'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: 'Create GitHub Release as draft'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUNTIME_DEPS_TAG: runtime-deps-v1
+  YOTTA_ZIP_NAME: yotta-runtime-windows-amd64.zip
+  YOTTA_ZIP_SHA256: 275e70a20922de2e41144e1eac94f52639aec97eb21af83afabb4b758a755bec
+  PPOCR_YNP_NAME: ppocr-1.1.0-windows-amd64.ynp
+  PPOCR_YNP_SHA256: cfd2c9d9728ca1e73ddc0343fd1804c41888ca03b60a891d22a201f0a12cd7ec
+
+jobs:
+  release-windows:
+    name: Build, Sign & Publish (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate release version
+        id: meta
+        shell: pwsh
+        run: |
+          $tauriCfg = Get-Content -Raw -Encoding UTF8 -LiteralPath 'src-tauri/tauri.conf.json' | ConvertFrom-Json
+          $appVer = ([string]$tauriCfg.version).Trim()
+          $tag = ""
+          if ("${{ github.event_name }}" -eq "push") {
+            $tag = "${{ github.ref_name }}".Trim()
+          } else {
+            $tag = "${{ inputs.release_tag }}".Trim()
+            if (-not $tag) { $tag = "v$appVer" }
+          }
+          $tagVer = $tag.TrimStart('v', 'V')
+          if ($tagVer -ne $appVer) {
+            throw "Version mismatch: release tag '$tag' does not match src-tauri/tauri.conf.json version '$appVer'."
+          }
+          $isPre = ("${{ inputs.prerelease }}" -eq "true") -or ($tag -match '-')
+          $isDraft = ("${{ inputs.draft }}" -eq "true")
+          "version=$appVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "prerelease=$isPre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "draft=$isDraft" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Publishing AstralHub $tag (version=$appVer, prerelease=$isPre, draft=$isDraft)"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Run Go vet & unit tests
+        shell: pwsh
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      - name: Download & verify pinned runtime dependencies
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $depsDir = Join-Path $env:RUNNER_TEMP 'astralhub-runtime-deps'
+          $null = New-Item -ItemType Directory -Force -Path $depsDir
+          gh release download "$env:RUNTIME_DEPS_TAG" `
+            --repo "${{ github.repository }}" `
+            --pattern "$env:YOTTA_ZIP_NAME" `
+            --pattern "$env:PPOCR_YNP_NAME" `
+            --dir "$depsDir"
+
+          $yottaZip = Join-Path $depsDir $env:YOTTA_ZIP_NAME
+          $ppocrYnp = Join-Path $depsDir $env:PPOCR_YNP_NAME
+
+          $gotYotta = (Get-FileHash -Algorithm SHA256 -LiteralPath $yottaZip).Hash.ToLowerInvariant()
+          if ($gotYotta -ne $env:YOTTA_ZIP_SHA256.ToLowerInvariant()) {
+            throw "Yotta runtime SHA-256 mismatch: got $gotYotta expected $env:YOTTA_ZIP_SHA256"
+          }
+          $gotPpocr = (Get-FileHash -Algorithm SHA256 -LiteralPath $ppocrYnp).Hash.ToLowerInvariant()
+          if ($gotPpocr -ne $env:PPOCR_YNP_SHA256.ToLowerInvariant()) {
+            throw "PP-OCRv6 plugin SHA-256 mismatch: got $gotPpocr expected $env:PPOCR_YNP_SHA256"
+          }
+
+          $yottaExtract = Join-Path $depsDir 'yotta-unpacked'
+          Expand-Archive -LiteralPath $yottaZip -DestinationPath $yottaExtract -Force
+
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-yotta.ps1 -SourceDir $yottaExtract
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stage-plugins.ps1 -PPOCRPath $ppocrYnp
+
+      - name: Install frontend/CLI dependencies
+        shell: pwsh
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Windows NSIS installer (Tauri)
+        shell: pwsh
+        run: pnpm exec tauri build
+
+      - name: Generate & verify Ed25519 release signature
+        shell: pwsh
+        env:
+          ASTRALHUB_RELEASE_SIGNING_KEY: ${{ secrets.ASTRALHUB_RELEASE_SIGNING_KEY }}
+        run: |
+          if (-not $env:ASTRALHUB_RELEASE_SIGNING_KEY) {
+            throw "Missing repository secret ASTRALHUB_RELEASE_SIGNING_KEY."
+          }
+          $ver = "${{ steps.meta.outputs.version }}"
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $setupExe = Join-Path $nsisDir "AstralHub_${ver}_x64-setup.exe"
+          if (-not (Test-Path -LiteralPath $setupExe)) {
+            throw "Expected NSIS installer not found: $setupExe"
+          }
+          go run ./cmd/astralhub-release-sign sign -in $setupExe -out-dir $nsisDir
+
+          $releaseCfg = Get-Content -Raw -Encoding UTF8 -LiteralPath 'release.config.json' | ConvertFrom-Json
+          $pubKey = [string]$releaseCfg.releasePublicKeys[0]
+          go run ./cmd/astralhub-release-sign verify `
+            -pub $pubKey `
+            -sums (Join-Path $nsisDir 'SHA256SUMS.txt') `
+            -sig (Join-Path $nsisDir 'SHA256SUMS.txt.sig') `
+            -file $setupExe
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: astralhub-windows-${{ steps.meta.outputs.tag }}
+          path: |
+            src-tauri/target/release/bundle/nsis/AstralHub_*_x64-setup.exe
+            src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+            src-tauri/target/release/bundle/nsis/SHA256SUMS.txt.sig
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $setupExe = Join-Path $nsisDir "AstralHub_${ver}_x64-setup.exe"
+          $sumsTxt = Join-Path $nsisDir "SHA256SUMS.txt"
+          $sumsSig = Join-Path $nsisDir "SHA256SUMS.txt.sig"
+
+          $exists = $false
+          gh release view "$tag" --repo "${{ github.repository }}" *> $null
+          if ($LASTEXITCODE -eq 0) { $exists = $true }
+
+          if ($exists) {
+            gh release upload "$tag" $setupExe $sumsTxt $sumsSig --repo "${{ github.repository }}" --clobber
+          } else {
+            $args = @(
+              'release', 'create', $tag,
+              $setupExe, $sumsTxt, $sumsSig,
+              '--repo', "${{ github.repository }}",
+              '--title', "星枢 · AstralHub $tag",
+              '--generate-notes'
+            )
+            if ("${{ steps.meta.outputs.prerelease }}" -eq "True") { $args += '--prerelease' }
+            if ("${{ steps.meta.outputs.draft }}" -eq "True") { $args += '--draft' }
+            & gh @args
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release publish failed" }
