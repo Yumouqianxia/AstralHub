@@ -53,9 +53,16 @@ func TestCompareSemverAndWhitelist(t *testing.T) {
 	if u.isAllowedDownloadURL("https://evil-mirror.example.com/AstralHub_1.0.5_x64-setup.exe") {
 		t.Fatal("expected untrusted third-party mirror domain to be rejected")
 	}
+	if !u.isAllowedDownloadURL("https://cnb.cool/Yumouqianxia/AstralHub/-/releases/download/v1.0.6/AstralHub_1.0.6_x64-setup.exe") {
+		t.Fatal("expected official cnb.cool HTTPS URL to be allowed")
+	}
 	if err := u.saveConfig(updaterConfig{Channel: "evil-mirror", AutoCheck: true}); err == nil {
 		t.Fatal("expected unknown channel to be rejected")
 	}
+	if err := u.saveConfig(updaterConfig{Channel: channelCNB, AutoCheck: true}); err != nil {
+		t.Fatalf("expected configured official CNB channel to be accepted: %v", err)
+	}
+	u.cnbBaseURL = ""
 	if err := u.saveConfig(updaterConfig{Channel: channelCNB, AutoCheck: true}); err == nil {
 		t.Fatal("expected unconfigured CNB channel to be rejected")
 	}
@@ -143,6 +150,7 @@ func TestUpdaterEnforcesEd25519AndSHA256(t *testing.T) {
 			t.Fatalf("newUpdater: %v", err)
 		}
 		u.apiBase = srv.URL
+		u.status.Config.Channel = channelGitHub
 		u.allowTestURLs = true
 		u.trustedPubKeys = []ed25519.PublicKey{pub}
 		return u
@@ -263,4 +271,65 @@ func TestUpdaterEnforcesEd25519AndSHA256(t *testing.T) {
 		time.Sleep(30 * time.Millisecond)
 	}
 	t.Fatal("timed out waiting for valid updater download")
+}
+
+func TestUpdaterCNBChannelAnonymousManifestAndVerification(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatalf("GenerateKey: %v", err)
+	}
+	payload := []byte("cnb-signed-installer-payload-v1.0.7")
+	sum := sha256.Sum256(payload)
+	hexSum := hex.EncodeToString(sum[:])
+	sumsTxt := hexSum + "  AstralHub_1.0.7_x64-setup.exe\n"
+	validSig := base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(sumsTxt))) + "\n"
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/-/releases/download/latest-meta/latest.json":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"tag_name":     "v1.0.7",
+				"name":         "星枢 · AstralHub v1.0.7",
+				"body":         "CNB fast mirror test",
+				"prerelease":   false,
+				"published_at": "2026-12-06T12:00:00Z",
+				"html_url":     "https://cnb.cool/Yumouqianxia/AstralHub/-/releases/tag/v1.0.7",
+				"assets": []map[string]any{
+					{"name": "AstralHub_1.0.7_x64-setup.exe", "size": len(payload), "browser_download_url": srv.URL + "/-/releases/download/v1.0.7/AstralHub_1.0.7_x64-setup.exe"},
+					{"name": "SHA256SUMS.txt", "size": len(sumsTxt), "browser_download_url": srv.URL + "/-/releases/download/v1.0.7/SHA256SUMS.txt"},
+					{"name": "SHA256SUMS.txt.sig", "size": len(validSig), "browser_download_url": srv.URL + "/-/releases/download/v1.0.7/SHA256SUMS.txt.sig"},
+				},
+			})
+		case "/-/releases/download/v1.0.7/SHA256SUMS.txt":
+			_, _ = w.Write([]byte(sumsTxt))
+		case "/-/releases/download/v1.0.7/SHA256SUMS.txt.sig":
+			_, _ = w.Write([]byte(validSig))
+		case "/-/releases/download/v1.0.7/AstralHub_1.0.7_x64-setup.exe":
+			_, _ = w.Write(payload)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	u, err := newUpdater(filepath.Join(t.TempDir(), "updater.json"), "1.0.6", nil, nil)
+	if err != nil {
+		t.Fatalf("newUpdater: %v", err)
+	}
+	u.cnbBaseURL = srv.URL + "/-/releases/download"
+	u.trustedPubKeys = []ed25519.PublicKey{pub}
+	u.allowTestURLs = true
+	if err := u.saveConfig(updaterConfig{Channel: channelCNB, AutoCheck: true}); err != nil {
+		t.Fatalf("saveConfig(cnb): %v", err)
+	}
+
+	st, err := u.check(context.Background())
+	if err != nil {
+		t.Fatalf("CNB check failed: %v", err)
+	}
+	if !st.HasUpdate || st.State != "available" || st.Release == nil || !st.Release.Verified || st.Release.TagName != "v1.0.7" {
+		t.Fatalf("unexpected CNB release status: %+v", st)
+	}
 }

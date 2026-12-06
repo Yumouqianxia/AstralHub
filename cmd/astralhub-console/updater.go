@@ -27,7 +27,7 @@ import (
 // Compile-time official release configuration (never editable by end-user runtime config).
 var (
 	officialUpdateRepo        = "Yumouqianxia/AstralHub"
-	officialCNBReleaseBaseURL = ""
+	officialCNBReleaseBaseURL = "https://cnb.cool/Yumouqianxia/AstralHub/-/releases/download"
 	officialReleasePubKeys    = "tyT2zxHD4xev4M9Qj1cMXPICVXWaJD0watCpkB33rp0="
 )
 
@@ -96,6 +96,7 @@ type updater struct {
 	httpClient     *http.Client
 	status         updaterStatus
 	downloading    bool
+	onInstallExit  func()
 }
 
 func parseTrustedPublicKeys(raw string) ([]ed25519.PublicKey, error) {
@@ -140,8 +141,12 @@ func newUpdater(path, currentVersion string, hub *console.Hub, eng *engine) (*up
 	}
 	u.httpClient = u.newSafeHTTPClient(20 * time.Second)
 
+	defaultChannel := channelGitHub
+	if cnbBase != "" {
+		defaultChannel = channelCNB
+	}
 	cfg := updaterConfig{
-		Channel:           channelGitHub,
+		Channel:           defaultChannel,
 		AutoCheck:         true,
 		IncludePrerelease: false,
 	}
@@ -174,23 +179,33 @@ func (u *updater) channels() []updateChannelInfo {
 	cnbLabel := "腾讯 CNB 国内高速源（即将接入）"
 	cnbDesc := "官方国内镜像渠道，开通后自动启用，同样强制校验 Ed25519 签名"
 	if cnbAvailable {
-		cnbLabel = "腾讯 CNB 国内高速源"
+		cnbLabel = "腾讯 CNB 国内高速源（推荐）"
 		cnbDesc = "国内加速下载渠道，强制校验官方 Ed25519 签名与 SHA-256"
 	}
-	return []updateChannelInfo{
-		{
-			ID:          channelGitHub,
-			Label:       "GitHub 官方源",
-			Description: "直连 github.com/" + u.repo + "（强制 Ed25519 签名 + SHA-256 校验）",
-			Available:   true,
-		},
-		{
+	list := []updateChannelInfo{}
+	if cnbAvailable {
+		list = append(list, updateChannelInfo{
 			ID:          channelCNB,
 			Label:       cnbLabel,
 			Description: cnbDesc,
-			Available:   cnbAvailable,
-		},
+			Available:   true,
+		})
 	}
+	list = append(list, updateChannelInfo{
+		ID:          channelGitHub,
+		Label:       "GitHub 官方源",
+		Description: "直连 github.com/" + u.repo + "（强制 Ed25519 签名 + SHA-256 校验）",
+		Available:   true,
+	})
+	if !cnbAvailable {
+		list = append(list, updateChannelInfo{
+			ID:          channelCNB,
+			Label:       cnbLabel,
+			Description: cnbDesc,
+			Available:   false,
+		})
+	}
+	return list
 }
 
 func (u *updater) isChannelAvailable(id string) bool {
@@ -250,7 +265,9 @@ func (u *updater) isAllowedDownloadURL(rawURL string) bool {
 		if cnbParsed, err := url.Parse(u.cnbBaseURL); err == nil && strings.EqualFold(cnbParsed.Hostname(), host) {
 			return true
 		}
-		if host == "cnb.cool" || strings.HasSuffix(host, ".cnb.cool") || strings.HasSuffix(host, ".myqcloud.com") {
+		if host == "cnb.cool" || strings.HasSuffix(host, ".cnb.cool") ||
+			host == "cnb.build" || strings.HasSuffix(host, ".cnb.build") ||
+			strings.HasSuffix(host, ".myqcloud.com") || strings.HasSuffix(host, ".tencentcos.cn") {
 			return true
 		}
 	}
@@ -494,14 +511,23 @@ func (u *updater) fetchLatestRelease(ctx context.Context, cfg updaterConfig) (gh
 	}
 
 	var endpoint string
+	acceptHeader := "application/vnd.github+json"
 	switch cfg.Channel {
 	case channelCNB:
 		if u.cnbBaseURL == "" {
 			return ghRelease{}, false, errors.New("腾讯 CNB 渠道尚未配置")
 		}
-		endpoint = u.cnbBaseURL + "/releases/latest"
-		if cfg.IncludePrerelease {
-			endpoint = u.cnbBaseURL + "/releases?per_page=10"
+		acceptHeader = "application/json"
+		if strings.HasSuffix(u.cnbBaseURL, "/releases/download") {
+			endpoint = u.cnbBaseURL + "/latest-meta/latest.json"
+			if cfg.IncludePrerelease {
+				endpoint = u.cnbBaseURL + "/latest-meta/releases.json"
+			}
+		} else {
+			endpoint = u.cnbBaseURL + "/releases/latest"
+			if cfg.IncludePrerelease {
+				endpoint = u.cnbBaseURL + "/releases?per_page=10"
+			}
 		}
 	default:
 		base := strings.TrimRight(u.apiBase, "/")
@@ -515,7 +541,7 @@ func (u *updater) fetchLatestRelease(ctx context.Context, cfg updaterConfig) (gh
 	if err != nil {
 		return ghRelease{}, false, err
 	}
-	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Accept", acceptHeader)
 	req.Header.Set("User-Agent", "AstralHub/"+u.currentVersion)
 
 	resp, err := u.httpClient.Do(req)
@@ -618,13 +644,27 @@ func (u *updater) verifyReleaseManifest(ctx context.Context, rel ghRelease, asse
 		return "", errors.New("该版本缺少官方签名文件 SHA256SUMS.txt.sig，为防劫持已拒绝更新")
 	}
 
-	sumsBytes, err := u.fetchSmallVerifiedAsset(ctx, sumsURL, 64<<10)
-	if err != nil {
-		return "", fmt.Errorf("拉取 SHA256SUMS.txt 失败：%w", err)
+	// Fetch SHA256SUMS.txt and SHA256SUMS.txt.sig concurrently to minimize check latency.
+	var (
+		sumsBytes, sigRaw []byte
+		sumsErr, sigErr   error
+		wg                sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		sumsBytes, sumsErr = u.fetchSmallVerifiedAsset(ctx, sumsURL, 64<<10)
+	}()
+	go func() {
+		defer wg.Done()
+		sigRaw, sigErr = u.fetchSmallVerifiedAsset(ctx, sigURL, 4<<10)
+	}()
+	wg.Wait()
+	if sumsErr != nil {
+		return "", fmt.Errorf("拉取 SHA256SUMS.txt 失败：%w", sumsErr)
 	}
-	sigRaw, err := u.fetchSmallVerifiedAsset(ctx, sigURL, 4<<10)
-	if err != nil {
-		return "", fmt.Errorf("拉取 SHA256SUMS.txt.sig 失败：%w", err)
+	if sigErr != nil {
+		return "", fmt.Errorf("拉取 SHA256SUMS.txt.sig 失败：%w", sigErr)
 	}
 
 	sigBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigRaw)))
@@ -911,16 +951,35 @@ func (u *updater) launchInstaller() (string, int, error) {
 		u.engine.stopChild()
 	}
 
-	cmd := exec.Command(installerPath)
-	cmd.Dir = filepath.Dir(installerPath)
-	if err := cmd.Start(); err != nil {
-		return "", http.StatusInternalServerError, fmt.Errorf("启动安装程序失败：%w", err)
+	if u.onInstallExit != nil {
+		if err := startInstallerAfterExit(installerPath); err != nil {
+			return "", http.StatusInternalServerError, fmt.Errorf("启动安装程序失败：%w", err)
+		}
+	} else {
+		cmd := exec.Command(installerPath)
+		cmd.Dir = filepath.Dir(installerPath)
+		if err := cmd.Start(); err != nil {
+			return "", http.StatusInternalServerError, fmt.Errorf("启动安装程序失败：%w", err)
+		}
 	}
 
 	u.mu.Lock()
 	u.status.State = "installing"
-	u.status.Message = "已启动更新安装程序，请按提示完成升级"
+	if u.onInstallExit != nil {
+		u.status.Message = "正在自动退出星枢并启动更新安装程序…"
+	} else {
+		u.status.Message = "已启动更新安装程序，请按提示完成升级"
+	}
+	exitFn := u.onInstallExit
 	u.mu.Unlock()
+
+	if exitFn != nil {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			exitFn()
+		}()
+		return "正在自动退出星枢并启动更新安装程序…", http.StatusOK, nil
+	}
 	return "已启动更新安装程序，安装完成即可使用新版本", http.StatusOK, nil
 }
 

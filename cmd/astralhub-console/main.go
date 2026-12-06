@@ -15,15 +15,24 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"astralhub.local/astralhub/internal/console"
 )
 
-var version = "dev"
+var (
+	version        = "dev"
+	errUpdaterExit = errors.New("exit for updater handoff")
+)
+
+const exitCodeUpdaterHandoff = 42
 
 func main() {
 	if err := run(); err != nil {
+		if errors.Is(err, errUpdaterExit) {
+			os.Exit(exitCodeUpdaterHandoff)
+		}
 		log.Fatal(err)
 	}
 }
@@ -86,6 +95,11 @@ func run() error {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
+	var updaterHandoff atomic.Bool
+	upd.onInstallExit = func() {
+		updaterHandoff.Store(true)
+		cancel()
+	}
 	if *parentStdin {
 		go func() {
 			_, _ = io.Copy(io.Discard, os.Stdin)
@@ -143,6 +157,9 @@ func run() error {
 	deadline := time.Now().Add(2 * time.Second)
 	for !hub.Idle() && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
+	}
+	if updaterHandoff.Load() {
+		return errUpdaterExit
 	}
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil

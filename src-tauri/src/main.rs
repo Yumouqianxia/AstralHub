@@ -108,6 +108,7 @@ fn start_console(app: &AppHandle) -> Result<SocketAddr, String> {
             .arg("-data-dir")
             .arg(&data_dir)
             .env("ASTRALHUB_INSTANCE", &instance)
+            .env("ASTRALHUB_PARENT_PID", std::process::id().to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::from(log))
@@ -179,6 +180,30 @@ fn main() {
                     if let Err(err) = window.navigate(format!("http://{address}/").parse().unwrap()) {
                         startup_error(&app, &format!("无法打开控台页面 · {err}"));
                     }
+                    // Watch sidecar exit: exit code 42 means updater handed off to NSIS installer
+                    // and requests a clean automatic desktop shutdown so files are unlocked.
+                    let watch_app = app.clone();
+                    thread::spawn(move || loop {
+                        thread::sleep(Duration::from_millis(250));
+                        let exited_for_update = {
+                            let state = watch_app.state::<ConsoleProcess>();
+                            let Ok(mut guard) = state.0.lock() else { break };
+                            if guard.is_none() {
+                                break;
+                            }
+                            let exited = guard.as_mut().and_then(|c| c.try_wait().ok().flatten());
+                            if let Some(status) = exited {
+                                *guard = None;
+                                status.code() == Some(42)
+                            } else {
+                                false
+                            }
+                        };
+                        if exited_for_update {
+                            watch_app.exit(0);
+                            break;
+                        }
+                    });
                 }
                 Err(err) => startup_error(&app, &err),
             });
