@@ -305,21 +305,30 @@ func (c *cnbClient) syncRelease(ctx context.Context, repo, tag, name, body, targ
 	if err != nil {
 		return fmt.Errorf("ensure release %s: %w", tag, err)
 	}
-	uploaded := make([]cnbReleaseAsset, 0, len(files))
-	for _, fp := range files {
-		asset, err := c.uploadAssetFile(ctx, repo, rel.ID, fp)
-		if err != nil {
-			return fmt.Errorf("upload asset %s: %w", filepath.Base(fp), err)
+	if len(files) > 0 {
+		uploaded := make([]cnbReleaseAsset, 0, len(files))
+		for _, fp := range files {
+			asset, err := c.uploadAssetFile(ctx, repo, rel.ID, fp)
+			if err != nil {
+				return fmt.Errorf("upload asset %s: %w", filepath.Base(fp), err)
+			}
+			uploaded = append(uploaded, cnbReleaseAsset{Name: asset.Name, Size: asset.Size})
+			fmt.Printf("Uploaded to CNB %s: %s (%d bytes)\n", tag, asset.Name, asset.Size)
 		}
-		uploaded = append(uploaded, cnbReleaseAsset{Name: asset.Name, Size: asset.Size})
-		fmt.Printf("Uploaded to CNB %s: %s (%d bytes)\n", tag, asset.Name, asset.Size)
+		rel.Assets = uploaded
+	} else {
+		// Notes-only sync: preserve existing assets on this CNB release.
+		if refreshed, ok, rerr := c.getReleaseByTag(ctx, repo, tag); rerr == nil && ok {
+			rel.Assets = refreshed.Assets
+		}
 	}
 	if !updateLatest {
 		return nil
 	}
 
 	// Build anonymous public manifests (latest.json + releases.json) hosted on rolling tag latest-meta.
-	rel.Assets = uploaded
+	rel.Name = name
+	rel.Body = body
 	currentManifest := c.toManifestRelease(repo, rel)
 
 	allReleases, err := c.listReleases(ctx, repo)
@@ -385,6 +394,7 @@ func run() error {
 	notesFile := flag.String("notes-file", "", "Optional path to release notes markdown file")
 	target := flag.String("target", "main", "Target commitish if tag does not exist yet")
 	prerelease := flag.Bool("prerelease", false, "Mark release as prerelease")
+	notesOnly := flag.Bool("notes-only", false, "Update release title/notes and manifests without re-uploading binary assets")
 	updateLatest := flag.Bool("update-latest", true, "Update latest-meta/latest.json and releases.json")
 	apiBase := flag.String("api-base", defaultCNBAPIBase, "CNB OpenAPI base URL")
 	webBase := flag.String("web-base", defaultCNBWebBase, "CNB web base URL")
@@ -398,8 +408,8 @@ func run() error {
 		return errors.New("-tag is required")
 	}
 	files := flag.Args()
-	if len(files) == 0 {
-		return errors.New("at least one asset file path must be passed as positional arguments")
+	if len(files) == 0 && !*notesOnly {
+		return errors.New("at least one asset file path must be passed as positional arguments (or use -notes-only)")
 	}
 	relNotes := *notes
 	if strings.TrimSpace(*notesFile) != "" {

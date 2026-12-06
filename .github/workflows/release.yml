@@ -184,19 +184,42 @@ jobs:
           $sumsTxt = Join-Path $nsisDir "SHA256SUMS.txt"
           $sumsSig = Join-Path $nsisDir "SHA256SUMS.txt.sig"
 
+          # Resolve unified release notes (shared identically by GitHub Release and Tencent CNB Release)
+          $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-${tag}.md"
+          $notesBody = ""
+          if (Test-Path -LiteralPath 'CHANGELOG.md') {
+            $cl = Get-Content -Raw -Encoding UTF8 -LiteralPath 'CHANGELOG.md'
+            $pattern = "(?ms)^##\s+\[?$([regex]::Escape($tag))\]?[^\r\n]*\r?\n(.*?)(?=^##\s+|\z)"
+            if ($cl -match $pattern) {
+              $notesBody = ($Matches[1] -replace '(?ms)(\r?\n---\s*)+\z', '').Trim()
+            }
+          }
+          if (-not $notesBody) {
+            $prevTag = (git tag --sort=-v:refname | Where-Object { $_ -ne $tag -and $_ -notlike 'runtime-deps-*' -and $_ -ne 'latest-meta' } | Select-Object -First 1)
+            if ($prevTag) {
+              $commits = git log "${prevTag}..HEAD" --pretty=format:"- %s (%h)"
+              $notesBody = "### 本次更新`n`n" + ($commits -join "`n")
+            } else {
+              $commits = git log -n 10 --pretty=format:"- %s (%h)"
+              $notesBody = "### 本次更新`n`n" + ($commits -join "`n")
+            }
+          }
+          [IO.File]::WriteAllText($notesFile, $notesBody, [Text.UTF8Encoding]::new($false))
+
           $exists = $false
           gh release view "$tag" --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -eq 0) { $exists = $true }
 
           if ($exists) {
             gh release upload "$tag" $setupExe $sumsTxt $sumsSig --repo "${{ github.repository }}" --clobber
+            gh release edit "$tag" --repo "${{ github.repository }}" --title "星枢 · AstralHub $tag" --notes-file $notesFile
           } else {
             $args = @(
               'release', 'create', $tag,
               $setupExe, $sumsTxt, $sumsSig,
               '--repo', "${{ github.repository }}",
               '--title', "星枢 · AstralHub $tag",
-              '--generate-notes'
+              '--notes-file', $notesFile
             )
             if ("${{ steps.meta.outputs.prerelease }}" -eq "True") { $args += '--prerelease' }
             if ("${{ steps.meta.outputs.draft }}" -eq "True") { $args += '--draft' }
@@ -227,7 +250,9 @@ jobs:
           git push $cnbPushUrl "HEAD:refs/heads/main" "refs/tags/${tag}:refs/tags/${tag}"
 
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-${tag}.md"
-          gh release view "$tag" --repo "${{ github.repository }}" --json body --jq '.body' | Set-Content -LiteralPath $notesFile -Encoding utf8
+          if (-not (Test-Path -LiteralPath $notesFile)) {
+            gh release view "$tag" --repo "${{ github.repository }}" --json body --jq '.body' | Set-Content -LiteralPath $notesFile -Encoding utf8
+          }
 
           $syncArgs = @(
             'run', './cmd/astralhub-cnb-sync',
