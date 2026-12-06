@@ -80,6 +80,7 @@ type Hub struct {
 	companionVer   string
 	engineURL      string
 	engineRestart  func(context.Context) error
+	notifier       *Notifier
 	schemas        []GameSchema
 	state          PersistedState
 	notify         chan struct{}
@@ -117,6 +118,17 @@ func NewHub(statePath, legacyState, version string) (*Hub, error) {
 		notify:       make(chan struct{}),
 		taskStatuses: map[string]string{},
 	}
+	notifyPath := ""
+	if strings.TrimSpace(statePath) != "" {
+		notifyPath = filepath.Join(filepath.Dir(statePath), "notifications.json")
+	}
+	h.notifier = NewNotifier(notifyPath, func(level, text string) {
+		if level == "debug" {
+			h.AddDebugLog(text)
+			return
+		}
+		h.AddLog(level, text)
+	})
 	if err := h.loadState(legacyState); err != nil {
 		return nil, err
 	}
@@ -509,6 +521,21 @@ func (h *Hub) taskTitleLocked(taskID string) string {
 	return taskID
 }
 
+func (h *Hub) gameNameLocked(gameID string) string {
+	for _, g := range h.state.Games {
+		if g.ID == gameID {
+			if strings.TrimSpace(g.Name) != "" {
+				return g.Name
+			}
+			break
+		}
+	}
+	if strings.TrimSpace(gameID) != "" {
+		return gameID
+	}
+	return "星枢"
+}
+
 func (h *Hub) Snapshot() ConsoleSnapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -721,6 +748,22 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 					report("done", fmt.Sprintf("原生工作流执行完成（%d 条执行事件）", state.JournalCount))
 					return
 				case "failed":
+					var thrownMsg string
+					if state.ErrorParams != "" && state.ErrorParams != "{}" && state.ErrorParams != "null" {
+						var ep map[string]any
+						if json.Unmarshal([]byte(state.ErrorParams), &ep) == nil {
+							if m, ok := ep["message"].(string); ok && strings.TrimSpace(m) != "" {
+								thrownMsg = strings.TrimSpace(m)
+							}
+						}
+					}
+					if thrownMsg == "" && state.ErrorCode == "control.thrown" && state.ErrorNodeID == "unfinished_garden_save" {
+						thrownMsg = "检测到当前乐园存在未打完的存档进度，已自动中止运行。请先在游戏内手动完成或放弃当前存档后再重新启动。"
+					}
+					if thrownMsg != "" {
+						report("error", thrownMsg)
+						return
+					}
 					detail := state.ErrorCode
 					if state.ErrorNodeID != "" {
 						detail += fmt.Sprintf(" [node=%s]", state.ErrorNodeID)
@@ -1122,12 +1165,72 @@ func (h *Hub) report(runID, status, stage, msg string, native bool) {
 			}
 
 			wasDaemon := h.activeDaemon
+			gameName := h.gameNameLocked(h.activeGameID)
 			completed := !h.stopRequested && len(h.queue) == 0 && status == "done"
 			resumeID := h.resumeDaemonID
 			shouldResume := !wasDaemon && !h.stopRequested && status != "stopped" && resumeID != ""
 			h.finishLocked()
 			if completed && !wasDaemon {
 				h.addLogLocked("info", "队列全部任务执行完成")
+			}
+			if h.notifier != nil {
+				switch {
+				case status == "error":
+					detail := strings.TrimSpace(msg)
+					if detail == "" {
+						detail = "执行异常中断"
+					}
+					h.notifier.Dispatch(NotificationEvent{
+						Kind:    "error",
+						Level:   "error",
+						Title:   "星枢 · 任务执行异常",
+						Message: fmt.Sprintf("[%s] 「%s」%s", gameName, title, detail),
+						Game:    gameName,
+						Task:    title,
+					})
+				case completed && !wasDaemon:
+					cfg := h.notifier.Config()
+					if cfg.Triggers.OnQueueDone {
+						h.notifier.Dispatch(NotificationEvent{
+							Kind:    "queue_done",
+							Level:   "info",
+							Title:   "星枢 · 队列全部完成",
+							Message: fmt.Sprintf("[%s] 队列任务已全部执行完成（最后一项：%s）", gameName, title),
+							Game:    gameName,
+							Task:    title,
+						})
+					} else if cfg.Triggers.OnTaskDone {
+						detail := strings.TrimSpace(msg)
+						if detail != "" {
+							detail = "：" + detail
+						}
+						h.notifier.Dispatch(NotificationEvent{
+							Kind:    "task_done",
+							Level:   "info",
+							Title:   "星枢 · 任务执行完成",
+							Message: fmt.Sprintf("[%s] 「%s」已完成%s", gameName, title, detail),
+							Game:    gameName,
+							Task:    title,
+						})
+					}
+				case status == "paused" || status == "stopped":
+					detail := strings.TrimSpace(msg)
+					if detail == "" {
+						if status == "paused" {
+							detail = "已暂停"
+						} else {
+							detail = "已停止"
+						}
+					}
+					h.notifier.Dispatch(NotificationEvent{
+						Kind:    "stopped",
+						Level:   "warn",
+						Title:   "星枢 · 任务已停止",
+						Message: fmt.Sprintf("[%s] 「%s」%s", gameName, title, detail),
+						Game:    gameName,
+						Task:    title,
+					})
+				}
 			}
 			// 2) Auto-resume resident daemon after one-shot queue completes (ok-ww style)
 			if shouldResume {
@@ -1140,6 +1243,37 @@ func (h *Hub) report(runID, status, stage, msg string, native bool) {
 				}
 			}
 		} else {
+			if h.notifier != nil {
+				gameName := h.gameNameLocked(h.activeGameID)
+				switch status {
+				case "error":
+					detail := strings.TrimSpace(msg)
+					if detail == "" {
+						detail = "执行异常"
+					}
+					h.notifier.Dispatch(NotificationEvent{
+						Kind:    "error",
+						Level:   "error",
+						Title:   "星枢 · 任务执行异常",
+						Message: fmt.Sprintf("[%s] 「%s」%s（队列将继续下一项）", gameName, title, detail),
+						Game:    gameName,
+						Task:    title,
+					})
+				case "done":
+					detail := strings.TrimSpace(msg)
+					if detail != "" {
+						detail = "：" + detail
+					}
+					h.notifier.Dispatch(NotificationEvent{
+						Kind:    "task_done",
+						Level:   "info",
+						Title:   "星枢 · 任务执行完成",
+						Message: fmt.Sprintf("[%s] 「%s」已完成%s", gameName, title, detail),
+						Game:    gameName,
+						Task:    title,
+					})
+				}
+			}
 			nextID := h.queue[0]
 			h.queue = h.queue[1:]
 			h.runSeq++
@@ -1275,6 +1409,58 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
 	})
 	mux.HandleFunc("GET /api/console/logs/export", h.handleExportLogs)
+
+	mux.HandleFunc("GET /api/console/notifications", func(w http.ResponseWriter, _ *http.Request) {
+		writeConsoleJSON(w, http.StatusOK, map[string]any{
+			"config":               h.notifier.Config(),
+			"enabledExternalCount": h.notifier.EnabledExternalCount(),
+		})
+	})
+	mux.HandleFunc("POST /api/console/notifications", func(w http.ResponseWriter, r *http.Request) {
+		var next NotificationConfig
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&next); err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "通知配置格式无效：" + err.Error()})
+			return
+		}
+		saved, err := h.notifier.UpdateConfig(next)
+		if err != nil {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeConsoleJSON(w, http.StatusOK, map[string]any{
+			"config":               saved,
+			"enabledExternalCount": h.notifier.EnabledExternalCount(),
+		})
+	})
+	mux.HandleFunc("POST /api/console/notifications/test", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Channel string              `json:"channel,omitempty"`
+			Config  *NotificationConfig `json:"config,omitempty"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			writeConsoleJSON(w, http.StatusBadRequest, map[string]string{"error": "测试请求格式无效：" + err.Error()})
+			return
+		}
+		cfg := h.notifier.Config()
+		if req.Config != nil {
+			cfg = *req.Config
+		}
+		ev := NotificationEvent{
+			Kind:      "test",
+			Level:     "info",
+			Title:     "星枢 · AstralHub 测试通知",
+			Message:   fmt.Sprintf("这是一条来自星枢控台的执行通知测试消息（%s），说明该通道配置正确。", time.Now().Format("15:04:05")),
+			Game:      "测试空间",
+			Task:      "通知连通性测试",
+			Timestamp: time.Now(),
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+		defer cancel()
+		results := h.notifier.SendNow(ctx, cfg, ev, req.Channel)
+		writeConsoleJSON(w, http.StatusOK, map[string]any{
+			"results": results,
+		})
+	})
 
 	// Yotta local resource discovery & import proxies (talks to Yotta.CLI serve-engine on 127.0.0.1:18767)
 	mux.HandleFunc("GET /api/console/yotta/catalog", func(w http.ResponseWriter, _ *http.Request) {

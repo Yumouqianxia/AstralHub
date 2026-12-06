@@ -21,8 +21,12 @@ const (
 // SetDataDir records AstralHub's data directory so diagnostic log export can include yotta.log.
 func (h *Hub) SetDataDir(dir string) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	h.dataDir = strings.TrimSpace(dir)
+	notifier := h.notifier
+	h.mu.Unlock()
+	if notifier != nil && strings.TrimSpace(dir) != "" {
+		notifier.SetPath(filepath.Join(strings.TrimSpace(dir), "notifications.json"))
+	}
 }
 
 // AddDebugLog appends a verbose diagnostic log entry (captured for detailed view & log export).

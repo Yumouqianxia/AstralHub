@@ -29,9 +29,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  RUNTIME_DEPS_TAG: runtime-deps-v1
+  RUNTIME_DEPS_TAG: runtime-deps-v2
   YOTTA_ZIP_NAME: yotta-runtime-windows-amd64.zip
-  YOTTA_ZIP_SHA256: 275e70a20922de2e41144e1eac94f52639aec97eb21af83afabb4b758a755bec
+  YOTTA_ZIP_SHA256: 52eb65c39473417c29714bf8e084ec2f02f0e89935f3ccf2d298a30d99bc1f1e
   PPOCR_YNP_NAME: ppocr-1.1.0-windows-amd64.ynp
   PPOCR_YNP_SHA256: cfd2c9d9728ca1e73ddc0343fd1804c41888ca03b60a891d22a201f0a12cd7ec
 

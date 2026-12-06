@@ -522,6 +522,21 @@
   .task-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .task-title { font-size: 13px; line-height: 19px; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .task-sub { font-size: 12px; line-height: 17px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wf-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 3px; }
+  .wf-tag-pill {
+    height: 17px; padding: 0 6px; border-radius: var(--r-pill); font-size: 10.5px; font-weight: 500;
+    background: var(--accent-soft); border: 1px solid var(--line-accent); color: var(--accent);
+    display: inline-flex; align-items: center; line-height: 1; white-space: nowrap;
+  }
+  .wf-time {
+    font-size: 11px; color: var(--text-4); font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .wf-info-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding: 8px 12px; border-radius: var(--r-md); background: var(--bg-3); border: 1px solid var(--line-1);
+    font-size: 11.5px; color: var(--text-3);
+  }
 
   .src-tag {
     height: 18px; padding: 0 6px; border-radius: var(--r-xs); font-size: 10px; font-weight: 600;
@@ -918,17 +933,25 @@
   .res-item-title { font-size: 13px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 6px; }
   .res-item-sub { font-size: 11.5px; color: var(--text-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .toast-stack { position: fixed; right: 18px; bottom: 18px; z-index: var(--z-toast); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
-  .toast {
-    width: 310px; padding: 10px 14px; border-radius: var(--r-md);
-    background: var(--glass-2); backdrop-filter: var(--glass-blur);
-    border: 1px solid var(--line-2); border-left: 3px solid var(--accent);
-    box-shadow: var(--shadow-3); color: var(--text-1); font-size: 12.5px;
-    pointer-events: auto; animation: toast-in 240ms var(--ease-out);
+  .toast-stack {
+    position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+    z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px;
+    pointer-events: none; max-width: calc(100vw - 32px);
   }
-  .toast.error { border-left-color: var(--st-error); }
-  .toast.warn  { border-left-color: var(--st-paused); }
-  @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .toast {
+    display: inline-flex; align-items: center; gap: 8px;
+    max-width: min(460px, calc(100vw - 32px)); padding: 10px 16px; border-radius: var(--r-md);
+    background: var(--glass-2); backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--line-2);
+    box-shadow: var(--shadow-3); color: var(--text-1); font-size: 13px; line-height: 1.45;
+    pointer-events: auto; animation: toast-in 220ms var(--ease-out);
+  }
+  .toast-icon { width: 15px; height: 15px; flex-shrink: 0; color: var(--accent); }
+  .toast.error .toast-icon { color: var(--st-error); }
+  .toast.warn  .toast-icon { color: var(--st-paused); }
+  .toast.error { border-color: color-mix(in srgb, var(--st-error) 35%, var(--line-2)); }
+  .toast.warn  { border-color: color-mix(in srgb, var(--st-paused) 35%, var(--line-2)); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(-10px) scale(0.98); } to { opacity: 1; transform: none; } }
 
   /* ==================== 12. 全局拖拽导入浮层 & 版本热更新 ==================== */
   .rail-ver-btn {
@@ -1003,6 +1026,90 @@
   .upd-bar { height: 7px; border-radius: var(--r-pill); background: var(--bg-inset); border: 1px solid var(--line-1); overflow: hidden; }
   .upd-bar-fill { height: 100%; width: 0%; background: var(--accent-grad); transition: width 160ms var(--ease-out); }
   .upd-bar-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); }
+
+  /* ==================== 13. 消息通知配置页 ==================== */
+  .rail-notify-btn { position: relative; }
+  .rail-notify-btn.active { background: var(--accent-soft-2); border-color: var(--line-accent); color: var(--accent); }
+  .notify-dot {
+    position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 6px var(--glow-accent); display: none;
+  }
+  .notify-dot.show { display: block; }
+  .workspace-grid.hidden, .notify-page.hidden { display: none; }
+  .notify-page {
+    flex: 1; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .notify-page-head {
+    flex-shrink: 0; padding: 14px 20px;
+    border-bottom: 1px solid var(--line-1);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  }
+  .notify-page-title-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .notify-page-title-row { display: flex; align-items: center; gap: 10px; }
+  .notify-page-title { font-size: 15.5px; font-weight: 700; color: var(--text-1); margin: 0; }
+  .notify-dirty-badge {
+    display: none; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--st-paused) 16%, transparent);
+    color: var(--st-paused); border: 1px solid color-mix(in srgb, var(--st-paused) 35%, transparent);
+  }
+  .notify-page-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .notify-page-body {
+    flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable;
+    padding: 18px 20px 26px;
+  }
+  .notify-grid {
+    display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; align-items: start;
+    max-width: 1180px; margin: 0 auto;
+  }
+  @media (max-width: 920px) { .notify-grid { grid-template-columns: 1fr; } }
+  .notify-side, .notify-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .notify-card-pad { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .notify-toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--line-1);
+  }
+  .notify-toggle-row:first-child { padding-top: 2px; }
+  .notify-toggle-row:last-child { padding-bottom: 2px; border-bottom: none; }
+  .notify-toggle-info { min-width: 0; }
+  .notify-chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+  .notify-on-chip {
+    font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: var(--r-pill);
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line-accent);
+  }
+  .notify-ch-card { transition: border-color var(--dur-1), box-shadow var(--dur-1); }
+  .notify-ch-card.enabled { border-color: var(--line-accent); }
+  .notify-ch-head {
+    padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .notify-ch-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .notify-ch-badge {
+    width: 36px; height: 36px; border-radius: var(--r-md); flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em;
+    background: color-mix(in srgb, var(--ch-clr) 15%, var(--bg-4));
+    color: var(--ch-clr); border: 1px solid color-mix(in srgb, var(--ch-clr) 32%, transparent);
+  }
+  .notify-ch-meta { min-width: 0; }
+  .notify-ch-title { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: var(--text-1); }
+  .notify-ch-state {
+    font-size: 10.5px; font-weight: 500; padding: 1px 7px; border-radius: var(--r-pill);
+    background: var(--bg-inset); color: var(--text-3); border: 1px solid var(--line-1);
+  }
+  .notify-ch-state.on { background: var(--accent-soft); color: var(--accent); border-color: var(--line-accent); }
+  .notify-fields {
+    padding: 12px 14px 14px; border-top: 1px solid var(--line-1);
+    display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--bg-inset) 55%, transparent);
+  }
+  .notify-field { display: flex; flex-direction: column; gap: 5px; }
+  .notify-field-label { font-size: 12px; font-weight: 500; color: var(--text-2); }
+  .notify-field-inline { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+  .notify-textarea { min-height: 62px; resize: vertical; font-family: var(--font-mono); font-size: 12px; line-height: 1.5; padding-top: 8px; padding-bottom: 8px; }
+  .notify-card-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 2px; }
+  .notify-test-msg { font-size: 12px; line-height: 1.4; word-break: break-word; }
+  .notify-test-msg.ok { color: var(--accent); }
+  .notify-test-msg.err { color: var(--st-error); }
 </style>
 </head>
 <body>
@@ -1067,6 +1174,10 @@
     <aside class="rail">
       <div id="railGames" class="rail-scroll"></div>
       <div class="rail-footer">
+        <button id="btnNotifyPage" type="button" class="icon-btn rail-notify-btn" onclick="openNotifyPage()" title="执行通知与消息推送配置">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="notifyDot" class="notify-dot"></span>
+        </button>
         <button class="icon-btn" onclick="openPluginConfig()" title="插件配置">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
         </button>
@@ -1171,6 +1282,25 @@
         </div>
       </main>
     </div>
+
+    <!-- Dedicated Notification Center Page -->
+    <section id="notifyPage" class="panel notify-page hidden">
+      <div class="notify-page-head">
+        <div class="notify-page-title-group">
+          <div class="notify-page-title-row">
+            <h2 class="notify-page-title">执行通知与消息推送</h2>
+            <span id="notifyDirtyBadge" class="notify-dirty-badge">有未保存修改</span>
+          </div>
+          <div class="form-help">队列执行完成或任务异常时自动通过 Windows 桌面通知、企业微信、钉钉、飞书、Webhook、Bark、PushPlus 等渠道推送提醒</div>
+        </div>
+        <div class="notify-page-actions">
+          <button type="button" class="btn-ghost-sm" onclick="closeNotifyPage()">← 返回工作台</button>
+          <button type="button" class="btn-accent-sm" style="height:32px;padding:0 12px;" onclick="window._notifyTestChannel('')">测试全部已启用</button>
+          <button type="button" class="btn-modal-primary" style="height:32px;padding:0 14px;" onclick="saveNotifySettings()">保存通知配置</button>
+        </div>
+      </div>
+      <div id="notifyPageBody" class="notify-page-body"></div>
+    </section>
   </div>
 </div>
 
@@ -1437,6 +1567,7 @@
 <div id="toastStack" class="toast-stack"></div>
 
 <script src="/settings.js"></script>
+<script src="/notifications.js"></script>
 <script>
 let snap = null;
 let engineInfo = null;
@@ -1509,11 +1640,20 @@ function escapeHtml(s) {
 function showToast(msg, type = "info") {
   const stack = document.getElementById("toastStack");
   const div = document.createElement("div");
-  div.className = "toast " + (type === "error" ? "error" : type === "warn" ? "warn" : "");
-  div.textContent = msg;
+  const kind = type === "error" ? "error" : type === "warn" ? "warn" : "info";
+  div.className = "toast" + (kind === "info" ? "" : " " + kind);
+  const iconSvg = kind === "error"
+    ? '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+    : kind === "warn"
+      ? '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+      : '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+  const textSpan = document.createElement("span");
+  textSpan.textContent = msg;
+  div.innerHTML = iconSvg;
+  div.appendChild(textSpan);
   stack.appendChild(div);
   setTimeout(() => {
-    div.style.opacity = "0"; div.style.transform = "translateY(8px)"; div.style.transition = "all 200ms";
+    div.style.opacity = "0"; div.style.transform = "translateY(-8px)"; div.style.transition = "all 200ms";
     setTimeout(() => div.remove(), 220);
   }, 3400);
 }
@@ -1600,6 +1740,7 @@ function renderGameRail() {
       <span class="rail-label">${escapeHtml(g.name)}</span>
     `;
     btn.addEventListener("click", () => {
+      if (typeof closeNotifyPage === "function") closeNotifyPage();
       if (snap.state.activeGame === g.id) return;
       snap.state.activeGame = g.id;
       snap.state.tasks = g.tasks;
@@ -1754,6 +1895,46 @@ function closeMountModal() {
   document.getElementById("mountModalBackdrop").classList.remove("open");
 }
 
+async function loadYottaCatalogSilent() {
+  try {
+    const fresh = await api("/api/console/yotta/catalog");
+    if (fresh && fresh.connected) {
+      const prevSig = JSON.stringify((yottaCatalog.workflows || []).map(w => [w.id, w.tags, w.updatedAt]));
+      yottaCatalog = fresh;
+      const nextSig = JSON.stringify((yottaCatalog.workflows || []).map(w => [w.id, w.tags, w.updatedAt]));
+      if (prevSig !== nextSig) {
+        renderTaskList();
+        if (activeTab === "config" && configSelection === "task") renderWorkspace();
+      }
+    }
+  } catch {}
+}
+
+function getWorkflowMeta(workflowId) {
+  if (!workflowId) return null;
+  return (yottaCatalog.workflows || []).find(w => w.id === workflowId) || null;
+}
+
+function formatWorkflowTime(iso) {
+  if (!iso) return { short: "", full: "" };
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { short: "", full: "" };
+  const pad = (n) => String(n).padStart(2, "0");
+  const full = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const short = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return { short, full };
+}
+
+function renderWorkflowMetaRow(wf, maxTags = 3) {
+  if (!wf) return "";
+  const tags = Array.isArray(wf.tags) ? wf.tags.filter(Boolean).slice(0, maxTags) : [];
+  const tInfo = formatWorkflowTime(wf.updatedAt || wf.createdAt);
+  if (!tags.length && !tInfo.short) return "";
+  const pills = tags.map(tag => `<span class="wf-tag-pill">${escapeHtml(tag)}</span>`).join("");
+  const timeHtml = tInfo.short ? `<span class="wf-time" title="更新时间：${escapeHtml(tInfo.full)}">${escapeHtml(tInfo.short)}</span>` : "";
+  return `<div class="wf-meta-row">${pills}${timeHtml}</div>`;
+}
+
 async function refreshYottaCatalog() {
   const list = document.getElementById("mountList");
   const extWrap = document.getElementById("mountExtensions");
@@ -1762,6 +1943,7 @@ async function refreshYottaCatalog() {
   try {
     yottaCatalog = await api("/api/console/yotta/catalog");
     renderMountList();
+    renderTaskList();
   } catch (e) {
     list.innerHTML = `<div style="padding:20px;color:var(--st-error);">读取失败：${escapeHtml(e.message)}</div>`;
   }
@@ -1811,6 +1993,7 @@ function renderMountList() {
             ${mounted ? `<span class="st-badge st-done">已在队列</span>` : ""}
           </div>
           <div class="res-item-sub">${escapeHtml(subText)}</div>
+          ${renderWorkflowMetaRow(w, 4)}
         </div>
       `;
       if (!mounted) {
@@ -2130,6 +2313,7 @@ function renderTaskList() {
           ${renderStatusBadge(st)}
         </div>
         ${sub ? `<div class="task-sub">${escapeHtml(sub)}</div>` : ""}
+        ${t.source === "workflow" ? renderWorkflowMetaRow(getWorkflowMeta(t.workflowId), 3) : ""}
       </div>
       <button class="btn-single ${isRunning ? "is-running" : ""}" title="${isRunning ? "停止" : "仅运行「" + title + "」"}">${btnIcon}</button>
       <div class="task-progress"></div>
@@ -2168,14 +2352,12 @@ function renderTaskList() {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>
         <span>常驻与插件</span>
       </span>
-      <span class="daemon-divider-hint" title="常驻任务自动抢占恢复；点击插件直接编辑全局选项与按键">常驻 · 插件配置</span>
     `;
     list.appendChild(divider);
 
     daemonEntries.forEach(({ t }) => {
       const sc = t.source === "workflow" ? null : smap[t.pluginTask || t.id];
-      const title = t.title || sc?.title || t.id;
-      const sub = taskDescription(t, sc?.subtitle) || "闲时后台巡检 · 队列运行时自动让出";
+      const title = (t.title || sc?.title || t.id).replace(/^鸣潮\s*[·・\-]\s*/, "").trim();
       const isActiveDaemon = !!(snap.status.running && snap.status.activeDaemon && snap.status.activeTaskId === t.id);
       const isArmedResume = snap.status.resumeDaemonId === t.id;
       const switchOn = isActiveDaemon || isArmedResume;
@@ -2193,7 +2375,7 @@ function renderTaskList() {
         : `<span class="st-badge st-stopped">待机</span>`;
 
       card.innerHTML = `
-        <span class="daemon-icon-badge" title="常驻后台任务（队列运行时自动让出并在完成后恢复）">
+        <span class="daemon-icon-badge" title="常驻后台任务">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg>
         </span>
         <div class="task-meta">
@@ -2201,9 +2383,8 @@ function renderTaskList() {
             <span class="task-title">${escapeHtml(title)}</span>
             ${badgeHtml}
           </div>
-          <div class="task-sub">${escapeHtml(sub)}</div>
         </div>
-        <label class="sw" title="${switchOn ? "关闭常驻后台" : "开启常驻后台（队列执行时自动让出并在完成后恢复）"}">
+        <label class="sw" title="${switchOn ? "关闭常驻后台" : "开启常驻后台"}">
           <input type="checkbox" ${switchOn ? "checked" : ""}>
           <span class="sw-track"><span class="sw-thumb"></span></span>
         </label>
@@ -2226,8 +2407,8 @@ function renderTaskList() {
     });
 
     pluginPanels.forEach(panel => {
-      const title = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.titleKey)) || panel.ownerName || panel.id;
-      const desc = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.descriptionKey)) || "点击编辑插件选项、快捷键与全局开关";
+      const rawTitle = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.titleKey)) || panel.ownerName || panel.id;
+      const title = rawTitle.replace(/^鸣潮\s*[·・\-]\s*/, "").replace(/\s*服务状态$/, "").trim();
       const isSelectedPlugin = configSelection === "plugin" && pluginSettings.selectedId === panel.id;
 
       const card = document.createElement("div");
@@ -2241,7 +2422,6 @@ function renderTaskList() {
             <span class="task-title">${escapeHtml(title)}</span>
             <span class="src-tag">插件</span>
           </div>
-          <div class="task-sub">${escapeHtml(desc)}</div>
         </div>
       `;
       card.addEventListener("click", () => {
@@ -2292,6 +2472,7 @@ function updateSegSlider() {
 }
 
 function openPluginConfig(panelId = "") {
+  if (typeof closeNotifyPage === "function") closeNotifyPage();
   const prevId = pluginSettings.selectedId;
   if (panelId) pluginSettings.selectedId = panelId;
   const needFetch = (panelId && panelId !== prevId) || !pluginSettings.snapshot;
@@ -2362,7 +2543,13 @@ function renderTaskParams(body, actions) {
         : `<button class="btn-accent-sm" onclick="startSingle('${escapeHtml(st.id)}')">▶ 单项启动</button>`}
     `;
     const prevScroll = body.scrollTop;
+    const wfMeta = getWorkflowMeta(st.workflowId);
+    const wfMetaRow = renderWorkflowMetaRow(wfMeta, 6);
+    const wfInfoHtml = wfMetaRow
+      ? `<div class="wf-info-strip"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><span style="color:var(--text-2);font-weight:500;">工作流标签与更新时间</span>${wfMetaRow.replace('class="wf-meta-row"', 'class="wf-meta-row" style="margin-top:0;"')}</div><span class="wf-time" title="${escapeHtml(st.workflowId || "")}">${escapeHtml((st.workflowId || "").slice(0, 8))}</span></div>`
+      : "";
     body.innerHTML = `
+      ${wfInfoHtml}
       <div id="workflowParameters" style="display:flex;flex-direction:column;gap:12px;flex-shrink:0;"></div>
       <details class="group-card card-collapse">
         <summary class="group-head">
@@ -3318,13 +3505,16 @@ async function syncUpdaterBadge() {
 
 initTheme();
 initLogTerminalChrome();
+if (typeof initNotifyCenter === "function") initNotifyCenter();
 if (document.fonts && document.fonts.load) {
   document.fonts.load('12px "JetBrains Mono", "Consolas", monospace').catch(() => {});
 }
 window.addEventListener("resize", updateSegSlider);
 requestAnimationFrame(updateSegSlider);
 pollStatus();
+loadYottaCatalogSilent();
 setInterval(pollStatus, 1000);
+setInterval(loadYottaCatalogSilent, 15000);
 setTimeout(syncUpdaterBadge, 8000);
 setInterval(syncUpdaterBadge, 60000);
 </script>
