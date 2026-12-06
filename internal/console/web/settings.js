@@ -503,7 +503,7 @@ function workflowParamPath(id) {
 }
 
 function currentWorkflowArea(id) {
-  if (activeTab !== "task") return null;
+  if (activeTab !== "config" || configSelection !== "task") return null;
   const area = document.getElementById("workflowParameters");
   return area?.dataset.workflowId === id ? area : null;
 }
@@ -1097,7 +1097,7 @@ async function refreshPluginSettings(id = "") {
   pluginSettings.loading = true;
   pluginSettings.error = "";
   if (id) pluginSettings.selectedId = id;
-  if (activeTab === "global") renderWorkspace();
+  if (activeTab === "config" && configSelection === "plugin") renderWorkspace();
   try {
     if (!id || !pluginSettings.catalog) {
       pluginSettings.catalog = await api("/api/console/yotta/plugin-panels");
@@ -1114,7 +1114,7 @@ async function refreshPluginSettings(id = "") {
   } finally {
     pluginSettings.loading = false;
     if (typeof renderTaskList === "function") renderTaskList();
-    if (activeTab === "global") renderWorkspace();
+    if (activeTab === "config" && configSelection === "plugin") renderWorkspace();
   }
 }
 
@@ -1144,7 +1144,7 @@ async function sendPluginSetting(component, value, toastMsg = "") {
     showToast("保存失败：" + error.message, "error");
   } finally {
     pluginSettings.saving = false;
-    if (activeTab === "global") renderWorkspace();
+    if (activeTab === "config" && configSelection === "plugin") renderWorkspace();
   }
 }
 
@@ -1206,19 +1206,6 @@ function renderPluginSettings(body, actions) {
   actions.replaceChildren();
 
   const panels = pluginSettings.catalog?.panels || [];
-  if (panels.length > 1) {
-    const picker = document.createElement("select");
-    picker.className = "ctrl-select";
-    picker.setAttribute("aria-label", "选择插件配置面板");
-    for (const panel of panels) {
-      picker.add(new Option(localePanelLabel(panel.definition.titleKey) || panel.ownerName, panel.id));
-    }
-    picker.value = pluginSettings.selectedId;
-    picker.disabled = pluginSettings.loading || pluginSettings.saving;
-    picker.addEventListener("change", () => refreshPluginSettings(picker.value));
-    actions.appendChild(picker);
-  }
-
   const panel = activePanel();
   const resetComp = panel ? findResetComponent(panel.definition.components) : null;
   if (resetComp && pluginSettings.snapshot) {

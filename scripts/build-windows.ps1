@@ -20,6 +20,9 @@ try {
     if ($YottaSourceDir) { $stageArgs += @('-SourceDir', $YottaSourceDir) }
     & powershell @stageArgs
     if ($LASTEXITCODE -ne 0) { throw 'stage-yotta failed' }
+    $pluginStageArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'stage-plugins.ps1'))
+    & powershell @pluginStageArgs
+    if ($LASTEXITCODE -ne 0) { throw 'stage-plugins failed' }
     & pnpm install --frozen-lockfile
     if ($LASTEXITCODE -ne 0) { throw 'pnpm install failed' }
     $arguments = @('exec', 'tauri', 'build')

@@ -72,6 +72,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	hub.SetDataDir(*data)
 	baseURL := "http://" + address
 	bridge := console.NewCompanion(hub, fmt.Sprintf("http://127.0.0.1:%d", *companionPort), baseURL)
 	engine, err := newEngine(filepath.Join(*data, "engine.json"), hub)
@@ -120,6 +121,7 @@ func run() error {
 	go func() { served <- server.Serve(listener) }()
 	go bridge.Run(ctx)
 	go upd.runAutoCheck(ctx)
+	go tailYottaLog(ctx, filepath.Join(*data, "yotta.log"), hub)
 	engineDone := make(chan struct{})
 	go func() {
 		defer close(engineDone)

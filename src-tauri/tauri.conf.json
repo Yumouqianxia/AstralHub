@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AstralHub",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "identifier": "app.astralhub.desktop",
   "mainBinaryName": "AstralHub",
   "build": {
@@ -24,7 +24,8 @@
       "binaries/astralhub-console"
     ],
     "resources": {
-      "resources/yotta/": "yotta/"
+      "resources/yotta/": "yotta/",
+      "resources/plugins/": "plugins/"
     },
     "icon": [
       "icons/icon.ico"

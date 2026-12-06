@@ -53,14 +53,17 @@ type editorSession struct {
 }
 
 type engine struct {
-	mu        sync.Mutex
-	path      string
-	hub       *console.Hub
-	status    engineStatus
-	child     *ownedEngine
-	editor    *editorSession
-	retry     chan struct{}
-	attempted bool
+	mu            sync.Mutex
+	path          string
+	hub           *console.Hub
+	status        engineStatus
+	child         *ownedEngine
+	editor        *editorSession
+	retry         chan struct{}
+	attempted     bool
+	restarting    bool
+	provisioning  bool
+	provisionDone bool
 }
 
 func newEngine(path string, hub *console.Hub) (*engine, error) {
@@ -281,6 +284,7 @@ func (e *engine) saveSettings(next engineSettings) error {
 		return err
 	}
 	e.status.Settings = next
+	e.provisionDone = false
 	e.refreshAvailabilityLocked()
 	if e.child != nil {
 		e.status.Message = "新设置已保存，将在星枢退出后重新启动时生效"
@@ -306,6 +310,7 @@ func (e *engine) run(ctx context.Context) {
 			return
 		}
 		e.refresh()
+		e.maybeProvisionBundledPlugins(ctx)
 		select {
 		case <-ctx.Done():
 			return
@@ -313,12 +318,14 @@ func (e *engine) run(ctx context.Context) {
 		case <-e.retry:
 			e.mu.Lock()
 			e.attempted = false
+			e.provisionDone = false
 			e.mu.Unlock()
 		}
 	}
 }
 
 func (e *engine) setStatus(state, message string, owned bool) {
+	prevState, prevMsg := e.status.State, e.status.Message
 	e.status.State, e.status.Owned = state, owned
 	if owned && state == "online" && strings.Contains(e.status.Message, "新设置已保存") {
 		message = e.status.Message
@@ -329,11 +336,56 @@ func (e *engine) setStatus(state, message string, owned bool) {
 		base = engineURL
 	}
 	e.hub.SetEngineURL(base)
+	if state != prevState || (message != "" && message != prevMsg) {
+		lvl := "debug"
+		if state == "offline" && prevState == "online" {
+			lvl = "warn"
+		}
+		detail := fmt.Sprintf("[引擎状态] %s -> %s (owned=%v)", prevState, state, owned)
+		if message != "" {
+			detail += " · " + message
+		}
+		e.hub.AddLog(lvl, detail)
+	}
+}
+
+func (e *engine) maybeProvisionBundledPlugins(ctx context.Context) {
+	e.mu.Lock()
+	if e.status.State != "online" || e.provisionDone || e.provisioning || e.restarting || !e.hub.Idle() {
+		e.mu.Unlock()
+		return
+	}
+	dir := resolveBundledPluginsDir()
+	if dir == "" {
+		e.provisionDone = true
+		e.mu.Unlock()
+		return
+	}
+	e.provisioning = true
+	owned := e.status.Owned
+	e.mu.Unlock()
+
+	go func() {
+		defer func() {
+			e.mu.Lock()
+			e.provisioning = false
+			e.provisionDone = true
+			e.mu.Unlock()
+		}()
+		var restartFn func(context.Context) error
+		if owned {
+			restartFn = e.RestartAndWait
+		}
+		_, _ = ensureBundledPlugins(ctx, engineURL, dir, restartFn, e.hub.AddLog)
+	}()
 }
 
 func (e *engine) refresh() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.restarting {
+		return
+	}
 	e.refreshAvailabilityLocked()
 
 	if e.editor != nil {
@@ -477,10 +529,20 @@ func (e *engine) RestartAndWait(ctx context.Context) error {
 		e.mu.Unlock()
 		return errors.New("当前存在运行中的任务，暂无法重启引擎")
 	}
+	if e.restarting {
+		e.mu.Unlock()
+		return errors.New("引擎正在重载中，请稍候")
+	}
+	e.restarting = true
 	child := e.child
 	e.child = nil
 	e.hub.SetEngineURL("")
 	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		e.restarting = false
+		e.mu.Unlock()
+	}()
 
 	if child != nil {
 		terminateChild(child)

@@ -2,7 +2,11 @@
 /src-tauri/target/
 /src-tauri/binaries/*.exe
 /src-tauri/resources/yotta/
+/src-tauri/resources/plugins/
 /yotta/
+/plugins/
 /build/
+/.dev-data/
 /*.exe
 /*.dll
+/*.ynp

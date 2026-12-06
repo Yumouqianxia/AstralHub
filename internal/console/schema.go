@@ -255,6 +255,14 @@ func DefaultSchemas() []GameSchema {
 					},
 				},
 				{
+					ID:        "galgame",
+					Kind:      "galgame",
+					Title:     "第二索拉：未名之梦",
+					Subtitle:  "3.8 活动自动推周目、课程安排与奖励领取（需先打开活动首页或当前旅程）",
+					DefaultOn: false,
+					Fields:    []FieldDef{},
+				},
+				{
 					ID:         "trigger",
 					Kind:       "trigger",
 					Title:      "常驻后台触发器",

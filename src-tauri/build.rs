@@ -1,5 +1,11 @@
 fn main() {
-    let windows = tauri_build::WindowsAttributes::new().app_manifest(
+    let is_release = std::env::var("PROFILE").as_deref() == Ok("release");
+    let level = if is_release {
+        "requireAdministrator"
+    } else {
+        "asInvoker"
+    };
+    let manifest = format!(
         r#"
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <dependency>
@@ -17,13 +23,14 @@ fn main() {
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
-        <requestedExecutionLevel level="requireAdministrator" uiAccess="false" />
+        <requestedExecutionLevel level="{level}" uiAccess="false" />
       </requestedPrivileges>
     </security>
   </trustInfo>
 </assembly>
-"#,
+"#
     );
+    let windows = tauri_build::WindowsAttributes::new().app_manifest(manifest);
     tauri_build::try_build(tauri_build::Attributes::new().windows_attributes(windows))
         .expect("failed to run tauri-build");
 }

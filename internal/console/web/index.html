@@ -107,7 +107,7 @@
 
     --log-bg: #070B12; --log-bar: #0B111B; --log-line: rgba(150,180,215,.06);
     --log-time: #4F5E74; --log-text: #C6D2E1; --log-info: #6FEBD3;
-    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-tag: #F2C46D;
+    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-debug: #7E95B5; --log-tag: #F2C46D;
     --log-select: rgba(31,203,174,.22);
 
     --shadow-1: 0 1px 2px rgba(0,0,0,.35);
@@ -177,7 +177,7 @@
 
     --log-bg: #F6F8FB; --log-bar: #EDF1F6; --log-line: rgba(20,40,70,.05);
     --log-time: #94A0B2; --log-text: #1E293B; --log-info: #0A8571;
-    --log-warn: #B26F00; --log-error: #CC2E3F; --log-tag: #A87A1F;
+    --log-warn: #B26F00; --log-error: #CC2E3F; --log-debug: #64748B; --log-tag: #A87A1F;
     --log-select: rgba(13,158,134,.16);
 
     --shadow-1: 0 1px 2px rgba(30,50,80,.06);
@@ -201,7 +201,7 @@
   .log-terminal.force-dark {
     --log-bg: #070B12; --log-bar: #0B111B; --log-line: rgba(150,180,215,.06);
     --log-time: #4F5E74; --log-text: #C6D2E1; --log-info: #6FEBD3;
-    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-tag: #F2C46D;
+    --log-warn: #F5B84C; --log-error: #FF6B7A; --log-debug: #7E95B5; --log-tag: #F2C46D;
     --log-select: rgba(31,203,174,.22);
     border-color: rgba(150,180,215,.16);
   }
@@ -459,10 +459,10 @@
   .task-card.unchecked .task-title { color: var(--text-2); }
   .task-card.selected {
     background: linear-gradient(90deg, var(--accent-soft) 0%, transparent 65%), var(--bg-4);
-    border-color: var(--line-accent); box-shadow: var(--line-inner), inset 2.5px 0 0 var(--accent);
+    border-color: var(--line-accent); box-shadow: var(--line-inner);
   }
   .task-card.done .task-title { color: var(--text-2); }
-  .task-card.error { border-color: var(--st-error-bd); box-shadow: var(--line-inner), inset 2.5px 0 0 var(--st-error); }
+  .task-card.error { border-color: var(--st-error-bd); box-shadow: var(--line-inner); }
   .task-card.dragging { opacity: 0.45; transform: scale(1.015); border-color: var(--line-accent); box-shadow: var(--shadow-3); }
   .task-card.drag-over-top { box-shadow: inset 0 2px 0 var(--accent), var(--line-inner); }
   .task-card.drag-over-bottom { box-shadow: inset 0 -2px 0 var(--accent), var(--line-inner); }
@@ -654,8 +654,10 @@
   }
   .btn-danger-sm:hover { background: var(--st-error); color: #fff; }
 
-  .ws-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 16px; user-select: text; display: flex; flex-direction: column; gap: 12px; }
-  .ws-body.log-mode { overflow: hidden; padding: 12px; }
+  .ws-body { flex: 1; min-height: 0; overflow: hidden; user-select: text; display: flex; flex-direction: column; }
+  .ws-pane { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .ws-pane.log-pane { overflow: hidden; padding: 12px; }
+  .ws-pane.hidden { display: none; }
 
   .group-card {
     flex-shrink: 0;
@@ -825,6 +827,17 @@
   .lvl-info .log-lvl { color: var(--log-info); }
   .lvl-warn .log-lvl { color: var(--log-warn); }
   .lvl-error .log-lvl { color: var(--log-error); }
+  .lvl-debug .log-lvl { color: var(--log-debug); }
+  .lvl-debug .log-msg { color: var(--log-debug); }
+  .log-toggle-pill {
+    height: 24px; padding: 0 8px; border-radius: var(--r-pill);
+    border: 1px solid var(--line-2); background: var(--log-bg); color: var(--text-3);
+    font-family: inherit; font-size: 11px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: 5px; cursor: pointer; transition: all var(--dur-1);
+  }
+  .log-toggle-pill:hover { border-color: var(--line-3); color: var(--text-2); }
+  .log-toggle-pill.active { border-color: var(--line-accent); background: var(--accent-soft); color: var(--accent); }
+  .log-toggle-pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .75; }
   .log-msg { color: var(--log-text); word-break: break-word; flex: 1; }
   .log-tag { color: var(--log-tag); font-weight: 500; }
   .log-cursor { display: inline-block; padding: 2px 12px; color: var(--accent); animation: blink 1s steps(1) infinite; }
@@ -1022,7 +1035,7 @@
     <aside class="rail">
       <div id="railGames" class="rail-scroll"></div>
       <div class="rail-footer">
-        <button class="icon-btn" onclick="switchTab('global')" title="插件配置">
+        <button class="icon-btn" onclick="openPluginConfig()" title="插件配置">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
         </button>
         <button type="button" class="rail-ver-btn" onclick="openUpdateModal()" title="检查软件更新（GitHub Release）">
@@ -1078,17 +1091,44 @@
         <div class="ws-header">
           <div class="seg-tabs" id="segTabs">
             <div class="seg-slider" id="segSlider"></div>
-            <button class="seg-tab active" data-tab="task" onclick="switchTab('task')">任务参数</button>
-            <button class="seg-tab" data-tab="global" onclick="switchTab('global')">插件配置</button>
+            <button class="seg-tab active" data-tab="config" onclick="switchTab('config')">配置</button>
             <button class="seg-tab" data-tab="logs" onclick="switchTab('logs')">
-              运行日志
+              工作日志
               <span id="errBadge" class="tab-badge">0</span>
             </button>
           </div>
           <div class="ws-actions" id="wsActions"></div>
         </div>
 
-        <div id="wsBody" class="ws-body"></div>
+        <div id="wsBody" class="ws-body">
+          <div id="wsConfigPane" class="ws-pane"></div>
+          <div id="wsLogsPane" class="ws-pane log-pane hidden">
+            <div id="logTerminal" class="log-terminal">
+              <div class="log-toolbar">
+                <div class="log-dots"><i></i><i></i><i></i><span id="logTitleText" class="log-title">工作日志</span></div>
+                <div class="log-controls">
+                  <button id="btnLogDetailed" type="button" class="log-toggle-pill" onclick="toggleDetailedLogs()" title="开启后显示 Yotta 节点步骤、调度参数与引擎底层调试日志">
+                    <span class="pill-dot"></span><span>详细日志</span>
+                  </button>
+                  <select id="logFilterSel" class="log-filter" onchange="logFilter=this.value;paintLogs(true)">
+                    <option value="all">ALL</option>
+                    <option value="info">INFO</option>
+                    <option value="warn">WARN</option>
+                    <option value="error">ERR</option>
+                    <option value="debug">DEBUG</option>
+                  </select>
+                  <button id="btnAutoScroll" class="icon-btn active" onclick="logAutoScroll=!logAutoScroll;this.classList.toggle('active',logAutoScroll);if(logAutoScroll)paintLogs(true);" title="自动滚动到底部">
+                    <svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
+                  </button>
+                  <button id="btnLogDark" class="icon-btn" onclick="toggleLogForceDark()" title="亮色模式下强制深色终端">
+                    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="logViewport" class="log-viewport"></div>
+            </div>
+          </div>
+        </div>
 
         <div id="liveTicker" class="live-ticker">
           <div class="ticker-left">
@@ -1383,16 +1423,20 @@ let updaterPollTimer = null;
 let packImporting = false;
 let dragFileDepth = 0;
 let selectedTaskId = "";
-let activeTab = "task";
+let activeTab = "config";
+let configSelection = "task"; // "task" | "plugin"
 let dragSrcIdx = null;
 let saveTimer = null;
 let lastLogId = 0;
+let lastPaintedLogsKey = "";
+let pollInFlight = false;
 let lastRenderedStatusSig = "";
 let unreadErrors = 0;
 let seenErrorIds = new Set();
 let logFilter = "all";
 let logAutoScroll = true;
 let logForceDark = localStorage.getItem("astralhub_log_dark") === "1";
+let logDetailed = localStorage.getItem("astralhub_log_detailed") === "1";
 
 // Modals state
 let editingGameId = null;
@@ -2000,7 +2044,7 @@ function renderTaskList() {
 
     const card = document.createElement("div");
     let cls = "task-card";
-    if (activeTab !== "global" && t.id === selectedTaskId) cls += " selected";
+    if (configSelection === "task" && t.id === selectedTaskId) cls += " selected";
     if (!t.enabled) cls += " unchecked";
     if (isRunning) cls += " running";
     else if (st === "done") cls += " done";
@@ -2039,7 +2083,8 @@ function renderTaskList() {
     card.addEventListener("click", (e) => {
       if (e.target.closest(".check-btn") || e.target.closest("button") || e.target.closest(".drag-handle")) return;
       selectedTaskId = t.id;
-      if (activeTab !== "task") { activeTab = "task"; updateSegSlider(); }
+      configSelection = "task";
+      if (activeTab !== "config") { activeTab = "config"; updateSegSlider(); }
       renderTaskList();
       renderWorkspace();
     });
@@ -2113,7 +2158,7 @@ function renderTaskList() {
 
       const card = document.createElement("div");
       let cls = "task-card daemon-card";
-      if (activeTab !== "global" && t.id === selectedTaskId) cls += " selected";
+      if (configSelection === "task" && t.id === selectedTaskId) cls += " selected";
       if (isActiveDaemon) cls += " running";
       card.className = cls;
 
@@ -2144,7 +2189,8 @@ function renderTaskList() {
       card.addEventListener("click", (e) => {
         if (e.target.closest(".sw")) return;
         selectedTaskId = t.id;
-        if (activeTab !== "task") { activeTab = "task"; updateSegSlider(); }
+        configSelection = "task";
+        if (activeTab !== "config") { activeTab = "config"; updateSegSlider(); }
         renderTaskList();
         renderWorkspace();
       });
@@ -2158,7 +2204,7 @@ function renderTaskList() {
     pluginPanels.forEach(panel => {
       const title = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.titleKey)) || panel.ownerName || panel.id;
       const desc = (typeof localePanelLabel === "function" && localePanelLabel(panel.definition?.descriptionKey)) || "点击编辑插件选项、快捷键与全局开关";
-      const isSelectedPlugin = activeTab === "global" && pluginSettings.selectedId === panel.id;
+      const isSelectedPlugin = configSelection === "plugin" && pluginSettings.selectedId === panel.id;
 
       const card = document.createElement("div");
       card.className = "task-card daemon-card" + (isSelectedPlugin ? " selected" : "");
@@ -2175,13 +2221,7 @@ function renderTaskList() {
         </div>
       `;
       card.addEventListener("click", () => {
-        const needSwitch = pluginSettings.selectedId !== panel.id || !pluginSettings.snapshot;
-        pluginSettings.selectedId = panel.id;
-        activeTab = "global";
-        updateSegSlider();
-        renderTaskList();
-        if (needSwitch) void refreshPluginSettings(panel.id);
-        else renderWorkspace();
+        openPluginConfig(panel.id);
       });
       list.appendChild(card);
     });
@@ -2227,28 +2267,56 @@ function updateSegSlider() {
   });
 }
 
-function switchTab(tab) {
-  activeTab = tab;
-  if (tab === "logs") {
-    unreadErrors = 0;
-    document.getElementById("errBadge").classList.remove("show");
-  }
+function openPluginConfig(panelId = "") {
+  const prevId = pluginSettings.selectedId;
+  if (panelId) pluginSettings.selectedId = panelId;
+  const needFetch = (panelId && panelId !== prevId) || !pluginSettings.snapshot;
+  configSelection = "plugin";
+  activeTab = "config";
   updateSegSlider();
   renderTaskList();
   renderWorkspace();
+  if (needFetch && typeof refreshPluginSettings === "function") {
+    void refreshPluginSettings(panelId || pluginSettings.selectedId || "");
+  }
+}
+
+function switchTab(tab) {
+  if (tab === "task" || tab === "global") {
+    configSelection = tab === "global" ? "plugin" : "task";
+    tab = "config";
+  }
+  const changed = activeTab !== tab;
+  activeTab = tab;
+  if (tab === "logs") {
+    unreadErrors = 0;
+    const badge = document.getElementById("errBadge");
+    if (badge) badge.classList.remove("show");
+  }
+  updateSegSlider();
+  if (changed || tab === "config") {
+    renderWorkspace();
+  }
 }
 
 function renderWorkspace() {
-  if (!snap) return;
-  const body = document.getElementById("wsBody");
+  const configPane = document.getElementById("wsConfigPane");
+  const logsPane = document.getElementById("wsLogsPane");
   const actions = document.getElementById("wsActions");
   const ticker = document.getElementById("liveTicker");
-  body.classList.toggle("log-mode", activeTab === "logs");
-  ticker.style.display = activeTab === "logs" ? "none" : "flex";
+  const isLogs = activeTab === "logs";
 
-  if (activeTab === "task") renderTaskParams(body, actions);
-  else if (activeTab === "global") renderPluginSettings(body, actions);
-  else renderLogTab(body, actions);
+  if (configPane) configPane.classList.toggle("hidden", isLogs);
+  if (logsPane) logsPane.classList.toggle("hidden", !isLogs);
+  if (ticker) ticker.style.display = isLogs ? "none" : "flex";
+
+  if (isLogs) {
+    renderLogTab(logsPane, actions);
+    return;
+  }
+  if (!snap) return;
+  if (configSelection === "plugin") renderPluginSettings(configPane, actions);
+  else renderTaskParams(configPane, actions);
 }
 
 function renderTaskParams(body, actions) {
@@ -2386,56 +2454,122 @@ function renderTaskParams(body, actions) {
 }
 
 /* ==================== Log Terminal ==================== */
-function renderLogTab(body, actions) {
+function initLogTerminalChrome() {
+  const term = document.getElementById("logTerminal");
+  if (term) term.classList.toggle("force-dark", logForceDark);
+  const btnDark = document.getElementById("btnLogDark");
+  if (btnDark) btnDark.classList.toggle("active", logForceDark);
+  const btnDetailed = document.getElementById("btnLogDetailed");
+  if (btnDetailed) btnDetailed.classList.toggle("active", logDetailed);
+  const btnAuto = document.getElementById("btnAutoScroll");
+  if (btnAuto) btnAuto.classList.toggle("active", logAutoScroll);
+  const sel = document.getElementById("logFilterSel");
+  if (sel) sel.value = logFilter;
+}
+
+function toggleDetailedLogs() {
+  logDetailed = !logDetailed;
+  localStorage.setItem("astralhub_log_detailed", logDetailed ? "1" : "0");
+  const btn = document.getElementById("btnLogDetailed");
+  if (btn) btn.classList.toggle("active", logDetailed);
+  if (logDetailed && logFilter !== "all" && logFilter !== "debug") {
+    logFilter = "all";
+    const sel = document.getElementById("logFilterSel");
+    if (sel) sel.value = "all";
+  }
+  paintLogs(true);
+  showToast(logDetailed ? "已开启详细日志（含 Yotta 节点步骤与底层调试）" : "已切换为精简工作日志");
+}
+
+function toggleLogForceDark() {
+  logForceDark = !logForceDark;
+  localStorage.setItem("astralhub_log_dark", logForceDark ? "1" : "0");
+  const btn = document.getElementById("btnLogDark");
+  if (btn) btn.classList.toggle("active", logForceDark);
+  const term = document.getElementById("logTerminal");
+  if (term) term.classList.toggle("force-dark", logForceDark);
+}
+
+function renderLogTab(logsPane, actions) {
   actions.innerHTML = `
+    <button class="btn-accent-sm" onclick="exportLogs()" title="导出完整诊断日志（包含全部详细日志与 Yotta 引擎日志）">导出日志</button>
     <button class="btn-ghost-sm" onclick="copyLogs()">复制</button>
     <button class="btn-ghost-sm" onclick="clearLogs()">清空</button>
   `;
   const g = getActiveGame();
-  body.innerHTML = `
-    <div id="logTerminal" class="log-terminal ${logForceDark ? "force-dark" : ""}">
-      <div class="log-toolbar">
-        <div class="log-dots"><i></i><i></i><i></i><span class="log-title">运行日志${g ? " · " + escapeHtml(g.name) : ""}</span></div>
-        <div class="log-controls">
-          <select class="log-filter" onchange="logFilter=this.value;paintLogs(true)">
-            <option value="all" ${logFilter==="all"?"selected":""}>ALL</option>
-            <option value="info" ${logFilter==="info"?"selected":""}>INFO</option>
-            <option value="warn" ${logFilter==="warn"?"selected":""}>WARN</option>
-            <option value="error" ${logFilter==="error"?"selected":""}>ERR</option>
-          </select>
-          <button id="btnAutoScroll" class="icon-btn ${logAutoScroll?"active":""}" onclick="logAutoScroll=!logAutoScroll;this.classList.toggle('active',logAutoScroll);if(logAutoScroll)paintLogs(true);" title="自动滚动到底部">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
-          </button>
-          <button class="icon-btn ${logForceDark?"active":""}" onclick="logForceDark=!logForceDark;localStorage.setItem('astralhub_log_dark',logForceDark?'1':'0');this.classList.toggle('active',logForceDark);document.getElementById('logTerminal').classList.toggle('force-dark',logForceDark);" title="亮色模式下强制深色终端">
-            <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-          </button>
-        </div>
-      </div>
-      <div id="logViewport" class="log-viewport"></div>
-    </div>
-  `;
-  paintLogs(true);
+  const titleEl = document.getElementById("logTitleText");
+  if (titleEl) titleEl.textContent = "工作日志" + (g ? " · " + g.name : "");
+  initLogTerminalChrome();
+  paintLogs(false);
+}
+
+function getVisibleLogs() {
+  const logs = (snap && snap.logs) ? snap.logs : [];
+  if (logFilter === "debug") {
+    return logs.filter(l => (l.level || "info").toLowerCase() === "debug");
+  }
+  if (logFilter !== "all") {
+    return logs.filter(l => (l.level || "info").toLowerCase() === logFilter);
+  }
+  return logDetailed ? logs : logs.filter(l => (l.level || "info").toLowerCase() !== "debug");
 }
 
 function paintLogs(force = false) {
   const vp = document.getElementById("logViewport");
-  if (!vp || !snap) return;
-  const logs = snap.logs || [];
-  const filtered = logFilter === "all" ? logs : logs.filter(l => (l.level || "info") === logFilter);
+  if (!vp) return;
+  const filtered = getVisibleLogs();
+  const running = !!(snap && snap.status && snap.status.running);
+  const lastId = filtered.length ? filtered[filtered.length - 1].id : 0;
+  const key = `${filtered.length}:${lastId}:${logFilter}:${logDetailed ? 1 : 0}:${running ? 1 : 0}`;
+  if (!force && key === lastPaintedLogsKey) {
+    if (logAutoScroll) vp.scrollTop = vp.scrollHeight;
+    return;
+  }
+  lastPaintedLogsKey = key;
+
+  if (!filtered.length) {
+    vp.innerHTML = `<div class="log-row lvl-debug"><span class="log-time">--:--:--</span><span class="log-lvl">INFO</span><span class="log-msg">暂无日志记录${!logDetailed ? "（可点击右上角「详细日志」查看底层诊断输出）" : ""}</span></div>` + (running ? `<div class="log-cursor">▍</div>` : "");
+    return;
+  }
+
   const rows = filtered.map(l => {
     const lvl = (l.level || "info").toLowerCase();
-    const label = lvl === "error" ? "ERR" : lvl === "warn" ? "WARN" : "INFO";
+    const label = lvl === "error" ? "ERR" : lvl === "warn" ? "WARN" : lvl === "debug" ? "DBG" : "INFO";
     const msg = escapeHtml(l.text).replace(/([「\[][^」\]]+[」\]])/g, '<span class="log-tag">$1</span>');
     return `<div class="log-row lvl-${lvl}"><span class="log-time">${escapeHtml(l.time)}</span><span class="log-lvl">${label}</span><span class="log-msg">${msg}</span></div>`;
   }).join("");
-  vp.innerHTML = rows + (snap.status && snap.status.running ? `<div class="log-cursor">▍</div>` : "");
+  vp.innerHTML = rows + (running ? `<div class="log-cursor">▍</div>` : "");
   if (force || logAutoScroll) vp.scrollTop = vp.scrollHeight;
 }
 
 async function copyLogs() {
-  if (!snap || !snap.logs) return;
-  const txt = snap.logs.map(l => `[${l.time}] [${(l.level || "INFO").toUpperCase()}] ${l.text}`).join("\n");
-  try { await navigator.clipboard.writeText(txt); showToast("已复制运行日志到剪贴板"); } catch { showToast("复制失败", "warn"); }
+  const visible = getVisibleLogs();
+  if (!visible.length) { showToast("当前没有可复制的日志", "warn"); return; }
+  const txt = visible.map(l => `[${l.time}] [${(l.level || "INFO").toUpperCase()}] ${l.text}`).join("\n");
+  try { await navigator.clipboard.writeText(txt); showToast(`已复制 ${visible.length} 条日志到剪贴板`); } catch { showToast("复制失败", "warn"); }
+}
+
+async function exportLogs() {
+  try {
+    const res = await fetch("/api/console/logs/export");
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const blob = await res.blob();
+    let filename = `astralhub-diag-${new Date().toISOString().replace(/[:.T-]/g, "").slice(0, 14)}.log`;
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = cd.match(/filename="([^"]+)"/);
+    if (m && m[1]) filename = m[1];
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`已导出诊断日志：${filename}`);
+  } catch (e) {
+    showToast("导出日志失败：" + e.message, "error");
+  }
 }
 
 
@@ -2569,7 +2703,8 @@ function renderRuntimeChrome() {
   }
 
   const logs = snap.logs || [];
-  const lastLog = logs.length ? logs[logs.length - 1] : null;
+  const visibleForTicker = logs.filter(l => (l.level || "info").toLowerCase() !== "debug");
+  const lastLog = visibleForTicker.length ? visibleForTicker[visibleForTicker.length - 1] : null;
   document.getElementById("tickerDot").classList.toggle("active", !!st.running);
   document.getElementById("tickerText").textContent = st.running
     ? [activeTask?.title || st.activeTaskId, st.activeStage].filter(Boolean).join(" · ")
@@ -2604,6 +2739,7 @@ function renderAll() {
 
 /* ==================== Actions ==================== */
 async function startAll() {
+  switchTab("logs");
   try {
     const g = getActiveGame();
     await saveQueuedWorkflowParameters((g?.tasks || []).filter(task => task.enabled && task.mode !== "daemon"));
@@ -2611,12 +2747,13 @@ async function startAll() {
     await api("/api/console/state", "POST", snap.state);
     const res = await api("/api/console/start-all", "POST", {});
     snap.status = res.status; snap.logs = res.logs;
-    renderGameRail(); renderTaskList(); renderWorkspace(); renderRuntimeChrome();
+    renderGameRail(); renderTaskList(); renderRuntimeChrome(); paintLogs(true);
     showToast("已启动勾选的顺序队列");
   } catch (e) { showToast(e.message, "error"); }
 }
 
 async function startSingle(id) {
+  switchTab("logs");
   try {
     const g = getActiveGame();
     await saveQueuedWorkflowParameters((g?.tasks || []).filter(task => task.id === id));
@@ -2624,7 +2761,7 @@ async function startSingle(id) {
     await api("/api/console/state", "POST", snap.state);
     const res = await api("/api/console/start-single", "POST", { taskId: id });
     snap.status = res.status; snap.logs = res.logs;
-    renderGameRail(); renderTaskList(); renderWorkspace(); renderRuntimeChrome();
+    renderGameRail(); renderTaskList(); renderRuntimeChrome(); paintLogs(true);
     showToast("已启动单项任务");
   } catch (e) { showToast(e.message, "error"); }
 }
@@ -2672,12 +2809,15 @@ async function clearLogs() {
 }
 
 async function pollStatus() {
+  if (pollInFlight) return;
+  pollInFlight = true;
   try {
     const fresh = await api("/api/console/snapshot");
     if (!snap) {
       snap = fresh;
       wasEngineConnected = !!fresh.status.engineHubConnected;
       renderAll();
+      paintLogs(true);
       if (wasEngineConnected && typeof ensurePluginCatalogLoaded === "function") void ensurePluginCatalogLoaded();
     } else {
       const {teamOverride} = snap.state.global;
@@ -2698,7 +2838,7 @@ async function pollStatus() {
         lastRenderedStatusSig = sig;
         renderGameRail();
         renderTaskList();
-        if (activeTab === "task") {
+        if (activeTab === "config" && configSelection === "task") {
           const curG = getActiveGame();
           const curT = curG && (curG.tasks || []).find(x => x.id === selectedTaskId);
           if (curT && curT.mode === "daemon") renderWorkspace();
@@ -2707,7 +2847,7 @@ async function pollStatus() {
       if (justConnected) {
         retryErroredFormsOnReconnect();
         if (typeof ensurePluginCatalogLoaded === "function") void ensurePluginCatalogLoaded();
-        renderWorkspace();
+        if (activeTab === "config") renderWorkspace();
       }
       renderRuntimeChrome();
     }
@@ -2725,6 +2865,8 @@ async function pollStatus() {
     if (chipHub) chipHub.className = "status-chip off";
     const hubText = document.getElementById("hubText");
     if (hubText) hubText.textContent = "离线";
+  } finally {
+    pollInFlight = false;
   }
 }
 
@@ -3074,7 +3216,12 @@ async function syncUpdaterBadge() {
 }
 
 initTheme();
+initLogTerminalChrome();
+if (document.fonts && document.fonts.load) {
+  document.fonts.load('12px "JetBrains Mono", "Consolas", monospace').catch(() => {});
+}
 window.addEventListener("resize", updateSegSlider);
+requestAnimationFrame(updateSegSlider);
 pollStatus();
 setInterval(pollStatus, 1000);
 setTimeout(syncUpdaterBadge, 8000);

@@ -73,6 +73,7 @@ type ConsoleSnapshot struct {
 type Hub struct {
 	mu             sync.Mutex
 	statePath      string
+	dataDir        string
 	version        string
 	instance       string
 	companionReady bool
@@ -422,24 +423,34 @@ func (h *Hub) wakeLocked() {
 	h.notify = make(chan struct{})
 }
 
+// AddLog appends a log entry visible in the console log stream.
+func (h *Hub) AddLog(level, msg string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.addLogLocked(level, msg)
+}
+
 func (h *Hub) addLogLocked(level, msg string) {
 	msg = strings.TrimSpace(msg)
 	if msg == "" {
 		return
 	}
+	level = strings.ToLower(strings.TrimSpace(level))
 	if level == "" {
 		level = "info"
 	}
 	h.logSeq++
-	h.lastMessage = msg
+	if level != "debug" {
+		h.lastMessage = msg
+	}
 	h.logs = append(h.logs, LogEntry{
 		ID:    h.logSeq,
 		Time:  time.Now().Format("15:04:05"),
 		Level: level,
 		Text:  msg,
 	})
-	if len(h.logs) > 300 {
-		h.logs = h.logs[len(h.logs)-300:]
+	if len(h.logs) > maxHubLogsInMemory {
+		h.logs = h.logs[len(h.logs)-maxHubLogsInMemory:]
 	}
 	log.Printf("[%s] %s", level, msg)
 }
@@ -508,7 +519,11 @@ func (h *Hub) Snapshot() ConsoleSnapshot {
 		statuses[k] = v
 	}
 	queued := append([]string(nil), h.queue...)
-	logs := append([]LogEntry(nil), h.logs...)
+	srcLogs := h.logs
+	if len(srcLogs) > maxSnapshotLogs {
+		srcLogs = srcLogs[len(srcLogs)-maxSnapshotLogs:]
+	}
+	logs := append([]LogEntry(nil), srcLogs...)
 	return ConsoleSnapshot{
 		Schemas: h.schemas,
 		State:   h.state,
@@ -574,6 +589,11 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 	if defaultSlot := h.activeGameDefaultTarget(); defaultSlot != "" && ts.WorkflowID != "" {
 		h.ensureWorkflowTargetBound(client, engineURL, ts.WorkflowID, defaultSlot)
 	}
+	// Fail fast (<50ms) when bound desktop game window is not running instead of spinning 20s.
+	if preErr := h.verifyWorkflowTargetWindowReady(client, engineURL, ts.WorkflowID); preErr != nil {
+		report("error", preErr.Error())
+		return
+	}
 	payload, _ := json.Marshal(map[string]string{"workflowId": ts.WorkflowID})
 	resp, err := client.Post(engineURL+"/v1/runs/start", "application/json", bytes.NewReader(payload))
 	if err != nil {
@@ -602,6 +622,7 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 	if h.activeRunID == runID {
 		h.activeStage = "running"
 		h.addLogLocked("info", fmt.Sprintf("[%s] 已启动 Yotta 原生工作流（%s）", ts.Title, start.RunID))
+		h.addLogLocked("debug", fmt.Sprintf("[%s] workflowId=%s runId=%s", ts.Title, ts.WorkflowID, start.RunID))
 	}
 	h.mu.Unlock()
 
@@ -611,6 +632,7 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 	lastResponse := time.Now()
 	var stopSince time.Time
 	cancelAccepted := false
+	var lastJournalSeq uint64
 	for range ticker.C {
 		stopping := h.IsStopRequested(runID)
 		if stopping {
@@ -626,11 +648,26 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 		}
 
 		var state struct {
-			Status       string `json:"status"`
-			JournalCount int    `json:"journalCount"`
-			ErrorCode    string `json:"errorCode"`
+			Status        string `json:"status"`
+			JournalCount  int    `json:"journalCount"`
+			ErrorCode     string `json:"errorCode"`
+			ErrorNodeID   string `json:"errorNodeId"`
+			ErrorCategory string `json:"errorCategory"`
+			ErrorParams   string `json:"errorParams"`
+			Events        []struct {
+				Sequence    uint64            `json:"sequence"`
+				Kind        string            `json:"kind"`
+				NodeID      string            `json:"nodeId"`
+				Action      string            `json:"action"`
+				Outcome     string            `json:"outcome"`
+				ErrorCode   string            `json:"errorCode"`
+				StatusCode  string            `json:"statusCode"`
+				SummaryCode string            `json:"summaryCode"`
+				Facts       map[string]string `json:"facts"`
+				Counters    map[string]int64  `json:"counters"`
+			} `json:"events"`
 		}
-		if response, err := client.Get(path); err == nil {
+		if response, err := client.Get(fmt.Sprintf("%s?since=%d", path, lastJournalSeq)); err == nil {
 			decoded := json.NewDecoder(response.Body).Decode(&state)
 			response.Body.Close()
 			if response.StatusCode == http.StatusNotFound {
@@ -639,12 +676,59 @@ func (h *Hub) runNativeWorkflow(runID string, ts TaskState, engineURL string) {
 			}
 			if response.StatusCode == http.StatusOK && decoded == nil && state.Status != "" {
 				lastResponse = time.Now()
+				if len(state.Events) > 0 {
+					h.mu.Lock()
+					for _, ev := range state.Events {
+						if ev.Sequence > lastJournalSeq {
+							lastJournalSeq = ev.Sequence
+						}
+						var parts []string
+						if ev.Action != "" {
+							parts = append(parts, "action="+ev.Action)
+						}
+						if ev.Outcome != "" {
+							parts = append(parts, "outcome="+ev.Outcome)
+						}
+						if ev.SummaryCode != "" {
+							parts = append(parts, "summary="+ev.SummaryCode)
+						}
+						if ev.StatusCode != "" {
+							parts = append(parts, "status="+ev.StatusCode)
+						}
+						if ev.ErrorCode != "" {
+							parts = append(parts, "err="+ev.ErrorCode)
+						}
+						if len(ev.Facts) > 0 {
+							if fRaw, ferr := json.Marshal(ev.Facts); ferr == nil {
+								parts = append(parts, "facts="+string(fRaw))
+							}
+						}
+						if len(ev.Counters) > 0 {
+							if cRaw, cerr := json.Marshal(ev.Counters); cerr == nil {
+								parts = append(parts, "counters="+string(cRaw))
+							}
+						}
+						evLevel := "debug"
+						if ev.ErrorCode != "" || ev.Outcome == "failed" {
+							evLevel = "warn"
+						}
+						h.addLogLocked(evLevel, fmt.Sprintf("[Yotta#%d] %s (%s) %s", ev.Sequence, ev.NodeID, ev.Kind, strings.Join(parts, " ")))
+					}
+					h.mu.Unlock()
+				}
 				switch state.Status {
 				case "succeeded":
 					report("done", fmt.Sprintf("原生工作流执行完成（%d 条执行事件）", state.JournalCount))
 					return
 				case "failed":
-					report("error", strings.TrimSuffix("原生工作流执行失败："+state.ErrorCode, "："))
+					detail := state.ErrorCode
+					if state.ErrorNodeID != "" {
+						detail += fmt.Sprintf(" [node=%s]", state.ErrorNodeID)
+					}
+					if state.ErrorParams != "" && state.ErrorParams != "{}" && state.ErrorParams != "null" {
+						detail += " " + state.ErrorParams
+					}
+					report("error", strings.TrimSuffix("原生工作流执行失败："+detail, "："))
 					return
 				case "cancelled", "interrupted":
 					report("stopped", "Yotta 已确认原生工作流中断")
@@ -770,6 +854,11 @@ func (h *Hub) beginTasksNowLocked(valid []string, label string, asDaemon bool) e
 		h.addLogLocked("info", fmt.Sprintf("常驻后台：已启动「%s」（闲时持续运行，执行队列时自动让出并在完成后恢复）", h.taskTitleLocked(filtered[0])))
 	} else {
 		h.addLogLocked("info", fmt.Sprintf("%s：开始执行「%s」（队列共 %d 项）", label, h.taskTitleLocked(filtered[0]), len(filtered)))
+	}
+	firstTask := runTasks[filtered[0]]
+	if pRaw, perr := json.Marshal(firstTask.Params); perr == nil {
+		h.addLogLocked("debug", fmt.Sprintf("[启动参数] runId=%s taskId=%s source=%s workflowId=%q params=%s",
+			h.activeRunID, firstTask.ID, firstTask.Source, firstTask.WorkflowID, string(pRaw)))
 	}
 	h.launchTaskLocked()
 	h.wakeLocked()
@@ -995,6 +1084,8 @@ func (h *Hub) report(runID, status, stage, msg string, native bool) {
 	case "continue":
 		if msg != "" {
 			h.addLogLocked("info", fmt.Sprintf("[%s] %s", title, msg))
+		} else if stage != "" {
+			h.addLogLocked("debug", fmt.Sprintf("[%s] stage=%s (continue)", title, stage))
 		}
 	case "done", "paused", "error", "stopped":
 		level := "info"
@@ -1082,11 +1173,19 @@ func (h *Hub) proxyEngineJSON(w http.ResponseWriter, method, path string, body i
 	client := &http.Client{Timeout: timeout}
 	resp, err := client.Do(req)
 	if err != nil {
+		h.AddDebugLog(fmt.Sprintf("[Proxy] %s %s 失败: %v", method, path, err))
 		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "未连接到 Yotta 引擎控制服务 (18767)，请通过星枢启动后台引擎"})
 		return
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if resp.StatusCode >= 400 {
+		snippet := strings.TrimSpace(string(raw))
+		if len(snippet) > 240 {
+			snippet = snippet[:240] + "…"
+		}
+		h.AddDebugLog(fmt.Sprintf("[Proxy] %s %s -> HTTP %d: %s", method, path, resp.StatusCode, snippet))
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(resp.StatusCode)
@@ -1175,6 +1274,7 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 		h.ClearLogs()
 		writeConsoleJSON(w, http.StatusOK, h.Snapshot())
 	})
+	mux.HandleFunc("GET /api/console/logs/export", h.handleExportLogs)
 
 	// Yotta local resource discovery & import proxies (talks to Yotta.CLI serve-engine on 127.0.0.1:18767)
 	mux.HandleFunc("GET /api/console/yotta/catalog", func(w http.ResponseWriter, _ *http.Request) {
@@ -1495,6 +1595,9 @@ func (h *Hub) ensureWorkflowTargetBound(client *http.Client, engineURL, workflow
 		"targetSlot":  targetSlot,
 	})
 	if bResp, bErr := client.Post(engineURL+"/v1/workflows/bind-target", "application/json", bytes.NewReader(payload)); bErr == nil {
+		h.AddDebugLog(fmt.Sprintf("[目标绑定] 自动将工作流 %s 绑定到目标槽位 %q (HTTP %d)", workflowID, targetSlot, bResp.StatusCode))
 		bResp.Body.Close()
+	} else {
+		h.AddDebugLog(fmt.Sprintf("[目标绑定] 自动绑定工作流 %s 到 %q 失败: %v", workflowID, targetSlot, bErr))
 	}
 }
