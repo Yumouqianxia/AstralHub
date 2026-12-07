@@ -1110,6 +1110,182 @@
   .notify-test-msg { font-size: 12px; line-height: 1.4; word-break: break-word; }
   .notify-test-msg.ok { color: var(--accent); }
   .notify-test-msg.err { color: var(--st-error); }
+
+  /* ==================== 14. 扩展市场中心页 ==================== */
+  .market-page.hidden, .mkt-job-banner.hidden { display: none; }
+  .market-page {
+    flex: 1; min-width: 0; min-height: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .mkt-source-pill {
+    font-size: 11px; font-weight: 500; padding: 2px 9px; border-radius: var(--r-pill);
+    background: var(--bg-inset); color: var(--text-3); border: 1px solid var(--line-2);
+  }
+  .mkt-source-pill.ok {
+    background: var(--accent-soft); color: var(--accent); border-color: var(--line-accent);
+  }
+  .mkt-source-pill.err {
+    background: color-mix(in srgb, var(--st-error) 14%, transparent);
+    color: var(--st-error); border-color: color-mix(in srgb, var(--st-error) 35%, transparent);
+  }
+  .mkt-job-banner { padding: 12px 20px 0; flex-shrink: 0; }
+  .mkt-job-card {
+    padding: 12px 14px; border-radius: var(--r-md); border: 1px solid var(--line-accent);
+    background: color-mix(in srgb, var(--accent-soft) 65%, var(--bg-4));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .mkt-job-card.error {
+    border-color: color-mix(in srgb, var(--st-error) 45%, var(--line-2));
+    background: color-mix(in srgb, var(--st-error) 10%, var(--bg-4));
+  }
+  .mkt-job-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .mkt-job-title { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-1); }
+  .mkt-job-msg { color: var(--text-2); font-size: 12.5px; }
+  .mkt-job-right { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-2); }
+  .mkt-job-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .mkt-job-card.running .mkt-job-dot { animation: slow-breath 1.2s infinite; }
+  .mkt-job-card.error .mkt-job-dot { background: var(--st-error); }
+  .mkt-job-warns { font-size: 12px; color: var(--st-paused); display: flex; flex-direction: column; gap: 3px; }
+  .mkt-container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .mkt-warn-banner {
+    padding: 10px 14px; border-radius: var(--r-md);
+    border: 1px solid color-mix(in srgb, var(--st-paused) 38%, var(--line-2));
+    background: color-mix(in srgb, var(--st-paused) 10%, var(--bg-4));
+    color: var(--st-paused); font-size: 12.5px; line-height: 1.5;
+  }
+  .mkt-toolbar { display: flex; flex-direction: column; gap: 10px; }
+  .mkt-primary-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--line-1); padding-bottom: 10px;
+  }
+  .mkt-game-tabs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .mkt-game-tab {
+    position: relative; height: 34px; padding: 0 14px; border-radius: var(--r-sm);
+    border: 1px solid transparent; background: transparent; color: var(--text-2);
+    font-size: 13.5px; font-weight: 500; cursor: pointer; transition: all var(--dur-1);
+  }
+  .mkt-game-tab:hover { background: var(--surface-hover); color: var(--text-1); }
+  .mkt-game-tab.active {
+    background: var(--accent-soft); color: var(--accent); font-weight: 600;
+    border-color: var(--line-accent);
+  }
+  .mkt-secondary-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .mkt-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mkt-pill {
+    height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+    border: 1px solid var(--line-1); background: var(--bg-inset); color: var(--text-3);
+    font-size: 11.5px; font-weight: 500; cursor: pointer; transition: all var(--dur-1);
+  }
+  .mkt-pill:hover { border-color: var(--line-2); color: var(--text-1); }
+  .mkt-pill.active { background: var(--bg-4); border-color: var(--line-accent); color: var(--accent); font-weight: 600; }
+  .mkt-search { width: 240px; max-width: 100%; height: 32px; }
+  .mkt-latest-lbl {
+    font-size: 12px; font-weight: 500; color: var(--text-3);
+    padding: 0 4px; user-select: none;
+  }
+  .mkt-acct-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 32px; padding: 0 11px; border-radius: var(--r-sm);
+    border: 1px solid var(--line-2); background: var(--bg-4); color: var(--text-1);
+    font-size: 12px; font-weight: 500; cursor: pointer; transition: all var(--dur-1);
+  }
+  .mkt-acct-btn:hover { border-color: var(--line-accent); background: var(--surface-hover); }
+  .mkt-acct-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+  .mkt-acct-avatar-fallback {
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; flex-shrink: 0; font-weight: 700;
+    background: var(--accent-soft); color: var(--accent); border: 1px solid var(--line-accent);
+  }
+  .mkt-acct-avatar-fallback.sm { width: 18px; height: 18px; font-size: 10px; }
+  .mkt-acct-avatar-fallback.lg { width: 42px; height: 42px; font-size: 17px; }
+  .mkt-acct-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px; border-radius: var(--r-md); background: var(--bg-4); border: 1px solid var(--line-2);
+  }
+  .mkt-acct-hero-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .mkt-acct-avatar-lg { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; border: 1px solid var(--line-2); }
+  .mkt-drop-zone {
+    padding: 18px 16px; border-radius: var(--r-md); border: 1.5px dashed var(--line-2);
+    background: var(--bg-inset); text-align: center; cursor: pointer; transition: all var(--dur-1);
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+  }
+  .mkt-drop-zone:hover { border-color: var(--line-accent); background: color-mix(in srgb, var(--accent-soft) 35%, var(--bg-inset)); }
+  .mkt-drop-zone.ready { border-style: solid; border-color: var(--line-accent); text-align: left; align-items: stretch; }
+  .mkt-pub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 560px) { .mkt-pub-grid { grid-template-columns: 1fr; } }
+  .mkt-pub-field { display: flex; flex-direction: column; gap: 5px; }
+  .mkt-pub-field.full { grid-column: 1 / -1; }
+  .mkt-dep-checks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mkt-dep-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: var(--r-pill); font-size: 12px;
+    background: var(--bg-inset); border: 1px solid var(--line-2); color: var(--text-2); cursor: pointer;
+  }
+  .mkt-dep-chip input { margin: 0; accent-color: var(--accent); }
+  .mkt-device-code {
+    font-family: var(--font-mono); font-size: 22px; font-weight: 700; letter-spacing: 0.14em;
+    color: var(--accent); padding: 10px 14px; border-radius: var(--r-sm);
+    background: var(--bg-inset); border: 1px solid var(--line-accent); text-align: center;
+  }
+  .mkt-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; align-items: stretch;
+  }
+  .mkt-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .mkt-card.is-bundle {
+    border-color: var(--line-accent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 50%, var(--bg-4)) 0%, var(--bg-4) 52%);
+  }
+  .mkt-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .mkt-card-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .mkt-kind {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-xs);
+    background: var(--bg-inset); color: var(--text-2); border: 1px solid var(--line-2);
+  }
+  .mkt-kind-bundle { background: color-mix(in srgb, var(--gold-400) 16%, transparent); color: var(--gold-400); border-color: color-mix(in srgb, var(--gold-400) 35%, transparent); }
+  .mkt-kind-plugin { background: color-mix(in srgb, #60A5FA 16%, transparent); color: #60A5FA; border-color: color-mix(in srgb, #60A5FA 35%, transparent); }
+  .mkt-kind-workflow { background: var(--accent-soft); color: var(--accent); border-color: var(--line-accent); }
+  .mkt-game-tag { font-size: 10.5px; padding: 2px 7px; border-radius: var(--r-xs); background: var(--bg-inset); color: var(--text-3); border: 1px solid var(--line-1); }
+  .mkt-trust { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: var(--r-pill); }
+  .mkt-trust.official { background: color-mix(in srgb, #10B981 15%, transparent); color: #34D399; border: 1px solid color-mix(in srgb, #10B981 35%, transparent); }
+  .mkt-trust.community { background: color-mix(in srgb, var(--st-paused) 16%, transparent); color: var(--st-paused); border: 1px solid color-mix(in srgb, var(--st-paused) 38%, transparent); }
+  .mkt-st { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); }
+  .mkt-st.ok { background: var(--accent-soft); color: var(--accent); }
+  .mkt-st.upd { background: color-mix(in srgb, var(--gold-400) 18%, transparent); color: var(--gold-400); }
+  .mkt-st.avail { background: var(--bg-inset); color: var(--text-3); }
+  .mkt-st.revoked { background: color-mix(in srgb, var(--st-error) 16%, transparent); color: var(--st-error); }
+  .mkt-card-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .mkt-card-title { margin: 0; font-size: 14.5px; font-weight: 700; color: var(--text-1); }
+  .mkt-ver { font-size: 11.5px; color: var(--text-3); font-family: var(--font-mono); }
+  .mkt-card-summary { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--text-2); flex: 1; }
+  .mkt-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .mkt-tag { font-size: 10.5px; padding: 1px 7px; border-radius: var(--r-pill); background: var(--bg-inset); color: var(--text-3); border: 1px solid var(--line-1); }
+  .mkt-card-deps { font-size: 11.5px; color: var(--text-3); line-height: 1.5; background: var(--bg-inset); padding: 7px 10px; border-radius: var(--r-sm); border: 1px solid var(--line-1); }
+  .mkt-changelog { font-size: 12px; color: var(--text-3); }
+  .mkt-changelog summary { cursor: pointer; user-select: none; color: var(--text-2); }
+  .mkt-changelog-body { margin-top: 6px; padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg-inset); border: 1px solid var(--line-1); color: var(--text-2); line-height: 1.55; white-space: pre-wrap; }
+  .mkt-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; border-top: 1px solid var(--line-1); margin-top: auto; }
+  .mkt-card-meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--text-3); }
+  .mkt-act-btn { height: 30px; padding: 0 13px; font-size: 12px; }
+  .mkt-empty { padding: 48px 20px; text-align: center; color: var(--text-3); font-size: 13px; }
+  .mkt-plan-summary { font-size: 12.5px; line-height: 1.55; color: var(--text-2); padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-4); border: 1px solid var(--line-2); }
+  .mkt-plan-list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
+  .mkt-plan-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; border-radius: var(--r-sm); background: var(--bg-inset); border: 1px solid var(--line-1); }
+  .mkt-plan-item-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .mkt-plan-name { font-size: 13px; font-weight: 600; color: var(--text-1); }
+  .mkt-plan-sha { font-size: 11px; color: var(--text-3); font-family: var(--font-mono); margin-top: 2px; }
+  .mkt-plan-hint { color: var(--accent); margin-left: 6px; font-family: var(--font-sans); }
+  .mkt-plan-act { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: var(--r-pill); flex-shrink: 0; }
+  .mkt-plan-act.ok { background: var(--accent-soft); color: var(--accent); }
+  .mkt-plan-act.upd { background: color-mix(in srgb, var(--gold-400) 18%, transparent); color: var(--gold-400); }
+  .mkt-plan-act.skip { background: var(--bg-4); color: var(--text-3); }
+  .mkt-risk-box { padding: 12px 14px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--st-paused) 45%, var(--line-2)); background: color-mix(in srgb, var(--st-paused) 12%, var(--bg-4)); display: flex; flex-direction: column; gap: 8px; }
+  .mkt-risk-title { font-size: 13px; font-weight: 700; color: var(--st-paused); }
+  .mkt-risk-desc { font-size: 12px; line-height: 1.55; color: var(--text-2); }
+  .mkt-risk-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-1); cursor: pointer; }
+  .mkt-src-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--bg-inset); border: 1px solid var(--line-1); }
+  .mkt-src-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .mkt-src-name { font-size: 13px; font-weight: 600; color: var(--text-1); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .mkt-src-url { font-size: 11.5px; color: var(--text-3); word-break: break-all; }
 </style>
 </head>
 <body>
@@ -1174,9 +1350,12 @@
     <aside class="rail">
       <div id="railGames" class="rail-scroll"></div>
       <div class="rail-footer">
+        <button id="btnMarketPage" type="button" class="icon-btn rail-notify-btn" onclick="openMarketPage()" title="扩展市场 · 一键下载并热装插件与工作流">
+          <svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+          <span id="marketDot" class="notify-dot"></span>
+        </button>
         <button id="btnNotifyPage" type="button" class="icon-btn rail-notify-btn" onclick="openNotifyPage()" title="执行通知与消息推送配置">
           <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span id="notifyDot" class="notify-dot"></span>
         </button>
         <button class="icon-btn" onclick="openPluginConfig()" title="插件配置">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
@@ -1301,6 +1480,27 @@
       </div>
       <div id="notifyPageBody" class="notify-page-body"></div>
     </section>
+
+    <!-- Dedicated Extension Marketplace Page -->
+    <section id="marketPage" class="panel market-page hidden">
+      <div class="notify-page-head">
+        <div class="notify-page-title-group">
+          <div class="notify-page-title-row">
+            <h2 class="notify-page-title">扩展市场</h2>
+          </div>
+          <div class="form-help">浏览、安装与更新插件、工作流与一键包</div>
+        </div>
+        <div class="notify-page-actions">
+          <button type="button" class="btn-ghost-sm" onclick="closeMarketPage()">← 返回工作台</button>
+          <button id="btnMarketAccount" type="button" class="mkt-acct-btn" onclick="openMarketAccountModal()">登录账号</button>
+          <button type="button" class="btn-ghost-sm" onclick="openMarketPublishModal()">发布扩展</button>
+          <button type="button" class="btn-ghost-sm" onclick="openMarketSourcesModal()">下载源设置</button>
+          <button type="button" class="btn-accent-sm" style="height:32px;padding:0 12px;" onclick="refreshMarketCatalog()">刷新</button>
+        </div>
+      </div>
+      <div id="marketJobBanner" class="mkt-job-banner hidden"></div>
+      <div id="marketPageBody" class="notify-page-body"></div>
+    </section>
   </div>
 </div>
 
@@ -1398,6 +1598,7 @@
     </div>
     <div class="modal-foot">
       <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="btn-accent-sm" onclick="closeMountModal(); openMarketPage();" title="前往扩展市场在线下载并一键热装插件与工作流">去扩展市场下载</button>
         <button id="btnMountOpenEditor" type="button" class="btn-ghost-sm" onclick="openYottaEditor()" title="使用内置 Yotta 图形界面自行新建或修改工作流">打开 Yotta 编辑器</button>
         <span id="mountHint" style="font-size:12px;color:var(--text-3);">勾选需要加入队列的任务</span>
       </div>
@@ -1564,10 +1765,108 @@
   </div>
 </div>
 
+<!-- ==================== Modal 4: 扩展市场安装计划与风险确认 ==================== -->
+<div id="marketPlanModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeMarketPlanModal()">
+  <div class="modal" style="width:620px;">
+    <div class="modal-head">
+      <div id="mktPlanTitle" class="modal-title">安装确认</div>
+      <button type="button" class="icon-btn" onclick="closeMarketPlanModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="mktPlanBody" class="modal-body"></div>
+    <div class="modal-foot">
+      <span style="font-size:12px;color:var(--text-3);">全部文件 SHA-256 校验通过后才写入本地</span>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeMarketPlanModal()">取消</button>
+        <button id="btnMktPlanConfirm" type="button" class="btn-modal-primary" onclick="confirmMarketInstall()">开始下载并安装</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 5: 扩展市场下载源与线路设置 ==================== -->
+<div id="marketSourcesModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeMarketSourcesModal()">
+  <div class="modal" style="width:580px;">
+    <div class="modal-head">
+      <div class="modal-title">下载源设置</div>
+      <button type="button" class="icon-btn" onclick="closeMarketSourcesModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="group-card">
+        <div class="form-row">
+          <div class="form-info">
+            <div class="form-label">官方下载线路</div>
+            <div class="form-help">根据所在网络环境选择更稳定的线路</div>
+          </div>
+          <div class="form-ctrl">
+            <select id="mktMirrorSel" class="ctrl-select" onchange="saveMarketMirrorSetting(this.value)">
+              <option value="cnb">国内线路（推荐）</option>
+              <option value="github">国际线路</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="mktSourcesList" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+      <div class="group-card" style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;">
+        <div style="font-size:13px;font-weight:600;color:var(--text-1);">添加第三方订阅源</div>
+        <div class="form-help">支持添加社区开发者提供的 HTTPS 订阅源地址（catalog.json）</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="mktSrcNameInp" class="ctrl-input" style="width:150px;" placeholder="名称（可选）">
+          <input id="mktSrcUrlInp" class="ctrl-input" style="flex:1;min-width:210px;" placeholder="https://example.com/catalog.json">
+          <button id="btnMktAddSrc" type="button" class="btn-modal-primary" style="height:34px;padding:0 14px;" onclick="addMarketCustomSource()">添加</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span></span>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeMarketSourcesModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 6: 扩展市场发布账号登录 ==================== -->
+<div id="marketAccountModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeMarketAccountModal()">
+  <div class="modal" style="width:480px;">
+    <div class="modal-head">
+      <div class="modal-title">发布账号</div>
+      <button type="button" class="icon-btn" onclick="closeMarketAccountModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="mktAccountBody" class="modal-body"></div>
+    <div class="modal-foot">
+      <span style="font-size:11.5px;color:var(--text-3);">凭证加密保存于本机，仅用于发布扩展</span>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeMarketAccountModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== Modal 7: 一键发布扩展 ==================== -->
+<div id="marketPublishModalBackdrop" class="modal-backdrop" onclick="if(event.target===this) closeMarketPublishModal()">
+  <div class="modal" style="width:620px;">
+    <div class="modal-head">
+      <div class="modal-title">发布扩展</div>
+      <button type="button" class="icon-btn" onclick="closeMarketPublishModal()"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div id="mktPublishBody" class="modal-body"></div>
+    <div class="modal-foot">
+      <span id="mktPublishFootHint" style="font-size:12px;color:var(--text-3);">支持 .yotta-workflow 工作流或 .ynp 插件包</span>
+      <div class="modal-foot-right">
+        <button type="button" class="btn-modal-cancel" onclick="closeMarketPublishModal()">关闭</button>
+        <button id="btnMktPublishSubmit" type="button" class="btn-modal-primary" onclick="submitMarketPublish()" disabled>提交发布</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="toastStack" class="toast-stack"></div>
 
 <script src="/settings.js"></script>
 <script src="/notifications.js"></script>
+<script src="/market.js"></script>
 <script>
 let snap = null;
 let engineInfo = null;
@@ -1741,6 +2040,7 @@ function renderGameRail() {
     `;
     btn.addEventListener("click", () => {
       if (typeof closeNotifyPage === "function") closeNotifyPage();
+      if (typeof closeMarketPage === "function") closeMarketPage();
       if (snap.state.activeGame === g.id) return;
       snap.state.activeGame = g.id;
       snap.state.tasks = g.tasks;
@@ -2315,9 +2615,11 @@ function renderTaskList() {
         ${sub ? `<div class="task-sub">${escapeHtml(sub)}</div>` : ""}
         ${t.source === "workflow" ? renderWorkflowMetaRow(getWorkflowMeta(t.workflowId), 3) : ""}
       </div>
-      <button class="btn-single ${isRunning ? "is-running" : ""}" title="${isRunning ? "停止" : "仅运行「" + title + "」"}">${btnIcon}</button>
+      <button class="btn-single ${isRunning ? "is-running" : ""}">${btnIcon}</button>
       <div class="task-progress"></div>
     `;
+    const singleBtn = card.querySelector(".btn-single");
+    if (singleBtn) singleBtn.title = isRunning ? "停止" : ("仅运行「" + title + "」");
 
     const handle = card.querySelector(".drag-handle");
     handle.addEventListener("mousedown", () => { card.draggable = true; });
@@ -2473,6 +2775,7 @@ function updateSegSlider() {
 
 function openPluginConfig(panelId = "") {
   if (typeof closeNotifyPage === "function") closeNotifyPage();
+  if (typeof closeMarketPage === "function") closeMarketPage();
   const prevId = pluginSettings.selectedId;
   if (panelId) pluginSettings.selectedId = panelId;
   const needFetch = (panelId && panelId !== prevId) || !pluginSettings.snapshot;
@@ -3506,6 +3809,7 @@ async function syncUpdaterBadge() {
 initTheme();
 initLogTerminalChrome();
 if (typeof initNotifyCenter === "function") initNotifyCenter();
+if (typeof initMarketCenter === "function") initMarketCenter();
 if (document.fonts && document.fonts.load) {
   document.fonts.load('12px "JetBrains Mono", "Consolas", monospace').catch(() => {});
 }

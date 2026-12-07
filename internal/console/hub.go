@@ -81,12 +81,14 @@ type Hub struct {
 	engineURL      string
 	engineRestart  func(context.Context) error
 	notifier       *Notifier
+	market         *MarketManager
 	schemas        []GameSchema
 	state          PersistedState
 	notify         chan struct{}
 	lastEngineSeen time.Time
 
 	running         bool
+	maintenanceBusy bool
 	stopRequested   bool
 	runSeq          uint64
 	activeGameID    string
@@ -119,8 +121,10 @@ func NewHub(statePath, legacyState, version string) (*Hub, error) {
 		taskStatuses: map[string]string{},
 	}
 	notifyPath := ""
+	marketPath := ""
 	if strings.TrimSpace(statePath) != "" {
 		notifyPath = filepath.Join(filepath.Dir(statePath), "notifications.json")
+		marketPath = filepath.Join(filepath.Dir(statePath), "market-state.json")
 	}
 	h.notifier = NewNotifier(notifyPath, func(level, text string) {
 		if level == "debug" {
@@ -129,6 +133,7 @@ func NewHub(statePath, legacyState, version string) (*Hub, error) {
 		}
 		h.AddLog(level, text)
 	})
+	h.market = NewMarketManager(h, marketPath)
 	if err := h.loadState(legacyState); err != nil {
 		return nil, err
 	}
@@ -536,6 +541,65 @@ func (h *Hub) gameNameLocked(gameID string) string {
 	return "星枢"
 }
 
+// TryBeginMaintenance reserves the hub for extension installation or pack import so
+// tasks and competing deployments cannot overlap engine mutations.
+func (h *Hub) TryBeginMaintenance() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.running {
+		return errors.New("请先停止当前运行中的任务，再执行扩展部署或导入")
+	}
+	if h.maintenanceBusy {
+		return errors.New("已有扩展部署或导入任务正在进行中，请等待完成")
+	}
+	h.maintenanceBusy = true
+	return nil
+}
+
+func (h *Hub) EndMaintenance() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.maintenanceBusy = false
+}
+
+func clonePersistedState(st PersistedState) PersistedState {
+	out := st
+	if st.Games != nil {
+		out.Games = make([]GameSpace, len(st.Games))
+		for i, g := range st.Games {
+			cg := g
+			if g.Tasks != nil {
+				cg.Tasks = make([]TaskState, len(g.Tasks))
+				for j, t := range g.Tasks {
+					ct := t
+					if t.Params != nil {
+						ct.Params = make(map[string]any, len(t.Params))
+						for k, v := range t.Params {
+							ct.Params[k] = v
+						}
+					}
+					cg.Tasks[j] = ct
+				}
+			}
+			out.Games[i] = cg
+		}
+	}
+	if st.Tasks != nil {
+		out.Tasks = make([]TaskState, len(st.Tasks))
+		for i, t := range st.Tasks {
+			ct := t
+			if t.Params != nil {
+				ct.Params = make(map[string]any, len(t.Params))
+				for k, v := range t.Params {
+					ct.Params[k] = v
+				}
+			}
+			out.Tasks[i] = ct
+		}
+	}
+	return out
+}
+
 func (h *Hub) Snapshot() ConsoleSnapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -553,7 +617,7 @@ func (h *Hub) Snapshot() ConsoleSnapshot {
 	logs := append([]LogEntry(nil), srcLogs...)
 	return ConsoleSnapshot{
 		Schemas: h.schemas,
-		State:   h.state,
+		State:   clonePersistedState(h.state),
 		Status: RuntimeStatus{
 			EngineConnected:    hubOK,
 			DispatchConnected:  dispatchOK && h.companionReady,
@@ -820,6 +884,10 @@ func (h *Hub) startTasksWithModeLocked(taskIDs []string, label string, asDaemon 
 	}
 	if len(valid) == 0 {
 		return fmt.Errorf("未选择任何可执行任务")
+	}
+
+	if h.maintenanceBusy {
+		return fmt.Errorf("当前正在部署扩展或导入资源包，请等待完成后再启动任务")
 	}
 
 	if h.running {
@@ -1551,6 +1619,7 @@ func (h *Hub) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/console/yotta/targets/desktop-window", h.handleSaveDesktopTarget)
 	mux.HandleFunc("DELETE /api/console/yotta/targets/{slot}", h.handleDeleteTarget)
 	mux.HandleFunc("POST /api/console/import-pack", h.handleImportPack)
+	h.registerMarketRoutes(mux)
 
 	// LPAC-safe GET endpoints consumed by node.exe via Yotta network/http-session (1000ms host timeout)
 	mux.HandleFunc("GET /v1/queue/poll", func(w http.ResponseWriter, r *http.Request) {
@@ -1751,7 +1820,8 @@ func (h *Hub) ensureWorkflowTargetBound(client *http.Client, engineURL, workflow
 		return
 	}
 	var cfg struct {
-		Targets []struct {
+		Revision int `json:"revision"`
+		Targets  []struct {
 			ID   string `json:"id"`
 			Kind string `json:"kind"`
 		} `json:"targets"`
@@ -1762,26 +1832,31 @@ func (h *Hub) ensureWorkflowTargetBound(client *http.Client, engineURL, workflow
 	if decErr != nil || len(cfg.Targets) == 0 {
 		return
 	}
-	needsBind := false
+	patchVals := map[string]any{}
 	for _, role := range cfg.Targets {
 		if role.Kind != "" && role.Kind != "desktop-window" && role.Kind != "automation" {
 			continue
 		}
-		v, ok := cfg.Values["@target/"+role.ID]
+		key := "@target/" + role.ID
+		v, ok := cfg.Values[key]
 		if !ok || v == nil || strings.TrimSpace(fmt.Sprintf("%v", v)) == "" {
-			needsBind = true
-			break
+			patchVals[key] = targetSlot
 		}
 	}
-	if !needsBind {
+	if len(patchVals) == 0 {
 		return
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"workflowIds": []string{workflowID},
-		"targetSlot":  targetSlot,
+		"revision": cfg.Revision,
+		"values":   patchVals,
 	})
-	if bResp, bErr := client.Post(engineURL+"/v1/workflows/bind-target", "application/json", bytes.NewReader(payload)); bErr == nil {
-		h.AddDebugLog(fmt.Sprintf("[目标绑定] 自动将工作流 %s 绑定到目标槽位 %q (HTTP %d)", workflowID, targetSlot, bResp.StatusCode))
+	req, err := http.NewRequest(http.MethodPatch, engineURL+"/v1/workflows/"+url.PathEscape(workflowID)+"/parameters", bytes.NewReader(payload))
+	if err != nil {
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if bResp, bErr := client.Do(req); bErr == nil {
+		h.AddDebugLog(fmt.Sprintf("[目标绑定] 自动为工作流 %s 补全 %d 个未绑定目标槽位 -> %q (HTTP %d)", workflowID, len(patchVals), targetSlot, bResp.StatusCode))
 		bResp.Body.Close()
 	} else {
 		h.AddDebugLog(fmt.Sprintf("[目标绑定] 自动绑定工作流 %s 到 %q 失败: %v", workflowID, targetSlot, bErr))

@@ -176,11 +176,7 @@
 
   function updateRailBadge() {
     const btn = document.getElementById("btnNotifyPage");
-    const dot = document.getElementById("notifyDot");
     if (btn) btn.classList.toggle("active", notifyOpen);
-    if (!dot || !notifyConfig) return;
-    const anyOn = Boolean(notifyConfig.system?.enabled) || CHANNELS.some(ch => Boolean(notifyConfig[ch.id]?.enabled));
-    dot.classList.toggle("show", anyOn);
   }
 
   function updateDirtyUI() {
@@ -459,6 +455,7 @@
       window.closeNotifyPage();
       return;
     }
+    if (typeof closeMarketPage === "function") closeMarketPage();
     notifyOpen = true;
     const ws = document.querySelector(".workspace-grid");
     const page = document.getElementById("notifyPage");

@@ -74,10 +74,11 @@ func (h *Hub) addPackLog(level, text string) {
 }
 
 func (h *Hub) handleImportPack(w http.ResponseWriter, r *http.Request) {
-	if !h.Idle() {
-		writeConsoleJSON(w, http.StatusConflict, map[string]string{"error": "请先停止当前运行中的任务，再导入扩展包"})
+	if err := h.TryBeginMaintenance(); err != nil {
+		writeConsoleJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
+	defer h.EndMaintenance()
 	if h.getEngineURL() == "" {
 		writeConsoleJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "本地 Yotta 引擎未在线，请先等待引擎连接就绪"})
 		return
