@@ -24,7 +24,7 @@ import (
 	"astralhub.local/astralhub/internal/config"
 )
 
-//go:embed web/*
+//go:embed web
 var webFS embed.FS
 
 type LogEntry struct {

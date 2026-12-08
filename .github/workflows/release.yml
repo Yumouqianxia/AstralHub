@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve and validate release version
         id: meta
@@ -84,6 +86,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            ui/pnpm-lock.yaml
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -92,6 +97,21 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
+
+      - name: Install & build Vue 3 console UI
+        shell: pwsh
+        run: |
+          Push-Location ui
+          try {
+            pnpm install --frozen-lockfile
+            if ($LASTEXITCODE -ne 0) { throw "ui pnpm install failed" }
+            pnpm typecheck
+            if ($LASTEXITCODE -ne 0) { throw "ui typecheck failed" }
+            pnpm build
+            if ($LASTEXITCODE -ne 0) { throw "ui build failed" }
+          } finally {
+            Pop-Location
+          }
 
       - name: Run Go vet & unit tests
         shell: pwsh
@@ -136,6 +156,8 @@ jobs:
 
       - name: Build Windows NSIS installer (Tauri)
         shell: pwsh
+        env:
+          ASTRALHUB_SKIP_UI_BUILD: "1"
         run: pnpm exec tauri build
 
       - name: Generate & verify Ed25519 release signature
@@ -248,6 +270,7 @@ jobs:
           # Push code & tag to CNB first so the tag commit exists before creating CNB Release
           $cnbPushUrl = "https://cnb:$($env:CNB_TOKEN)@cnb.cool/$cnbRepo.git"
           git push $cnbPushUrl "HEAD:refs/heads/main" "refs/tags/${tag}:refs/tags/${tag}"
+          if ($LASTEXITCODE -ne 0) { throw "CNB git push failed" }
 
           $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-${tag}.md"
           if (-not (Test-Path -LiteralPath $notesFile)) {

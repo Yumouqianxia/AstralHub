@@ -49,6 +49,23 @@ $env:GOARCH = 'amd64'
 $env:CGO_ENABLED = '0'
 Push-Location $root
 try {
+    if ($env:ASTRALHUB_SKIP_UI_BUILD -ne '1') {
+        $uiDir = Join-Path $root 'ui'
+        $uiPkg = Join-Path $uiDir 'package.json'
+        if (-not (Test-Path -LiteralPath $uiPkg)) {
+            throw "Missing Vue console UI manifest: $uiPkg"
+        }
+        Push-Location $uiDir
+        try {
+            & pnpm install --frozen-lockfile
+            if ($LASTEXITCODE -ne 0) { throw 'AstralHub UI pnpm install failed' }
+            & pnpm build
+            if ($LASTEXITCODE -ne 0) { throw 'AstralHub UI build failed' }
+        } finally {
+            Pop-Location
+        }
+    }
+
     $null = New-Item -ItemType Directory -Force -Path 'src-tauri/binaries'
     $outPath = "src-tauri/binaries/astralhub-console-$TargetTriple.exe"
     & go build -trimpath "-ldflags=$ldflags" -o $outPath ./cmd/astralhub-console

@@ -2,6 +2,10 @@
   "name": "astralhub",
   "private": true,
   "scripts": {
+    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-windows.ps1",
+    "dev:tauri": "tauri dev",
+    "dev:ui": "pnpm --dir ui dev",
+    "build:ui": "pnpm --dir ui build",
     "tauri": "tauri"
   },
   "devDependencies": {

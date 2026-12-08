@@ -1,6 +1,28 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>星枢 AstralHub</title>
-<style>body{margin:0;display:grid;min-height:100vh;place-content:center;background:#0c111a;color:#e5eefb;font:16px "Microsoft YaHei",sans-serif;text-align:center}h1{font-size:26px}p{color:#a6b7d0}</style></head>
-<body><main><h1>星枢 AstralHub</h1><p>正在启动星枢控台服务…</p></main></body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星枢 AstralHub</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;display:grid;grid-template-rows:32px 1fr;background:#17161C;color:#E2DFE8;font:14px "Microsoft YaHei UI","Segoe UI",sans-serif;user-select:none;border:1px solid rgba(206,176,223,.12)}
+  .bar{display:flex;align-items:center;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.06);font-size:12px;color:#ABA4B8}
+  main{display:grid;place-content:center;gap:8px;text-align:center}
+  h1{font-size:22px;font-weight:600;letter-spacing:.02em}
+  p{font-size:13px;color:#ABA4B8}
+  @media (prefers-color-scheme:light){
+    body{background:#F7F7F4;color:#1A1D20;border-color:rgba(24,28,32,.10)}
+    .bar{border-bottom-color:rgba(24,28,32,.07);color:#4F555C}
+    p{color:#4F555C}
+  }
+</style>
+</head>
+<body>
+  <div class="bar" data-tauri-drag-region>星枢 AstralHub</div>
+  <main data-tauri-drag-region>
+    <h1>星枢 AstralHub</h1>
+    <p>正在启动星枢控台服务…</p>
+  </main>
+</body>
 </html>

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AstralHub",
-  "version": "1.0.8",
+  "version": "1.1.0-beta.1",
   "identifier": "app.astralhub.desktop",
   "mainBinaryName": "AstralHub",
   "build": {
@@ -10,8 +10,10 @@
     "beforeDevCommand": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-sidecar.ps1"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [],
     "security": {
+      "capabilities": ["default"],
       "csp": "default-src 'self'; script-src 'none'; style-src 'unsafe-inline'"
     }
   },

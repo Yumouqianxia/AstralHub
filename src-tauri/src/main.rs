@@ -146,6 +146,7 @@ fn main() {
                 .title("星枢 AstralHub")
                 .inner_size(1220.0, 820.0)
                 .min_inner_size(880.0, 620.0)
+                .decorations(false)
                 .disable_drag_drop_handler()
                 .on_navigation(move |url| match (url.scheme(), url.host_str()) {
                     ("http", Some("127.0.0.1")) => url.port() == console_port,
