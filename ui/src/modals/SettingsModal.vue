@@ -64,7 +64,7 @@ const updaterBadge = computed(() => {
     up_to_date: { text: "已是最新", cls: "st-done" },
     available: { text: "有新版本", cls: "st-paused" },
     downloading: { text: "下载中", cls: "st-running" },
-    verifying: { text: "校验中", cls: "st-queued" },
+    verifying: { text: "准备中", cls: "st-queued" },
     ready: { text: "可安装", cls: "st-done" },
     installing: { text: "安装中", cls: "st-running" },
     error: { text: "检查异常", cls: "st-error" },
@@ -106,7 +106,7 @@ async function onSaveUpdater() {
       <AppIcon name="gear" />
       <div>
         <h3>系统设置</h3>
-        <p>外观主题、本地 Yotta 引擎环境与签名软件更新</p>
+        <p>外观主题、本地 Yotta 引擎环境与软件更新</p>
       </div>
       <button type="button" class="ibtn" title="关闭" @click="app.closeModal()">
         <AppIcon name="x" size="sm" />
@@ -339,7 +339,7 @@ async function onSaveUpdater() {
 
       <!-- Tab 3: Software Updater -->
       <div v-else class="set-body">
-        <h4>软件更新（Ed25519 + SHA-256 强制验签）</h4>
+        <h4>软件更新</h4>
 
         <div class="upd-hero">
           <div class="row">
@@ -383,12 +383,20 @@ async function onSaveUpdater() {
           </div>
 
           <div class="sec" style="font-size: 12px">
-            {{ updaterStore.status?.message || "已启用官方渠道 Ed25519 签名与 SHA-256 强制校验" }}
+            {{ updaterStore.status?.message || "点击「检查更新」获取最新版本" }}
+          </div>
+
+          <div
+            v-if="updaterStore.status?.downloadedPath"
+            class="mono muted"
+            style="font-size: 11px; user-select: text; word-break: break-all"
+          >
+            安装包位置：{{ updaterStore.status.downloadedPath }}
           </div>
 
           <div v-if="showUpdProg" style="display: flex; flex-direction: column; gap: 4px">
             <div class="row" style="font-size: 11px; color: var(--text-tertiary)">
-              <span>{{ updaterStore.status?.state === "verifying" ? "SHA-256 校验中…" : `${updaterStore.status?.percent ?? 0}%` }}</span>
+              <span>{{ updaterStore.status?.state === "verifying" ? "准备安装中…" : `${updaterStore.status?.percent ?? 0}%` }}</span>
               <span class="mono" style="margin-left: auto">
                 {{ fmtMB(updaterStore.status?.downloadedBytes) }} / {{ fmtMB(updaterStore.status?.totalBytes) }}
               </span>
@@ -411,7 +419,7 @@ async function onSaveUpdater() {
               <div class="fh">
                 {{
                   (updaterStore.status?.channels || []).find((c) => c.id === updChannel)?.description ||
-                  "官方白名单渠道"
+                  "软件更新下载渠道"
                 }}
               </div>
             </div>

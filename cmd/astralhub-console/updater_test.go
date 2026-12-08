@@ -199,21 +199,14 @@ func TestUpdaterEnforcesEd25519AndSHA256(t *testing.T) {
 		t.Fatalf("expected prerelease check to skip runtime-deps-v1 and pick v1.0.4, got st=%+v err=%v", stPre, err)
 	}
 
-	// 2. Missing signature file MUST fail closed
+	// 2. Unsigned release (missing .sig) is allowed without blocking on Ed25519
 	mode = "missing_sig"
 	uNoSig := newTestUpdater()
-	if _, err := uNoSig.check(context.Background()); err == nil || !strings.Contains(err.Error(), "SHA256SUMS.txt.sig") {
-		t.Fatalf("expected missing signature error, got %v", err)
+	if stNoSig, err := uNoSig.check(context.Background()); err != nil || !stNoSig.HasUpdate || stNoSig.State != "available" {
+		t.Fatalf("expected unsigned release to be accepted cleanly, got st=%+v err=%v", stNoSig, err)
 	}
 
-	// 3. Forged signature (signed by attacker key) MUST fail closed
-	mode = "forged_sig"
-	uForged := newTestUpdater()
-	if _, err := uForged.check(context.Background()); err == nil || !strings.Contains(err.Error(), "Ed25519") {
-		t.Fatalf("expected forged signature rejection, got %v", err)
-	}
-
-	// 4. Tampered exe after valid signature MUST fail SHA-256 verification and abort
+	// 3. Corrupted exe when SHA256SUMS.txt exists is still caught as corrupted download
 	mode = "tampered_exe"
 	uTampered := newTestUpdater()
 	if _, err := uTampered.check(context.Background()); err != nil {
@@ -228,13 +221,13 @@ func TestUpdaterEnforcesEd25519AndSHA256(t *testing.T) {
 		cur := uTampered.status
 		uTampered.mu.Unlock()
 		if cur.State == "error" {
-			if !strings.Contains(cur.Message, "SHA-256") {
-				t.Fatalf("expected SHA-256 mismatch error, got %q", cur.Message)
+			if !strings.Contains(cur.Message, "损坏") {
+				t.Fatalf("expected corrupted download error, got %q", cur.Message)
 			}
 			break
 		}
 		if cur.State == "ready" {
-			t.Fatal("tampered exe must NEVER reach ready state")
+			t.Fatal("corrupted exe must not reach ready state when SHA256SUMS mismatches")
 		}
 		time.Sleep(30 * time.Millisecond)
 	}

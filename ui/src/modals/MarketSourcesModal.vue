@@ -49,7 +49,7 @@ async function onAddSource() {
 
     <div class="dlg-b">
       <div class="set-sec">
-        <span class="overline">星枢官方市场下载线路（均强制校验 Ed25519 签名）</span>
+        <span class="overline">扩展市场下载线路</span>
         <div class="route">
           <button
             type="button"

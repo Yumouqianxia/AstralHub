@@ -13,7 +13,6 @@ import (
 )
 
 const (
-	winDetachedProcess     = 0x00000008
 	winCreateNewProcGroup  = 0x00000200
 	winCreateNoWindow      = 0x08000000
 	delayedInstallerScript = `$pids = @($env:ASTRALHUB_WAIT_PIDS -split ',' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ }); ` +
@@ -21,7 +20,7 @@ const (
 		`$alive = $false; foreach ($p in $pids) { if (Get-Process -Id $p -ErrorAction SilentlyContinue) { $alive = $true; break } }; ` +
 		`if (-not $alive) { break }; Start-Sleep -Milliseconds 150 }; ` +
 		`Start-Sleep -Milliseconds 250; ` +
-		`Start-Process -FilePath $env:ASTRALHUB_INSTALLER_PATH -WorkingDirectory (Split-Path -Parent $env:ASTRALHUB_INSTALLER_PATH)`
+		`Start-Process -FilePath $env:ASTRALHUB_INSTALLER_PATH -WorkingDirectory (Split-Path -Parent $env:ASTRALHUB_INSTALLER_PATH) -WindowStyle Normal`
 )
 
 func startInstallerAfterExit(installerPath string) error {
@@ -49,7 +48,7 @@ func startInstallerAfterExit(installerPath string) error {
 	)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
-		CreationFlags: winCreateNoWindow | winCreateNewProcGroup | winDetachedProcess,
+		CreationFlags: winCreateNoWindow | winCreateNewProcGroup,
 	}
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("启动更新引导进程失败：%w", err)

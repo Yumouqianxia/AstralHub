@@ -68,8 +68,8 @@ async function onConfirm() {
               所有组件均已处于最新状态，点击确认可跳过重复下载。
             </template>
             <template v-else>
-              将下载 {{ activeCount }} 项文件（共 {{ fmtSize(plan.totalDownloadBytes) }}），全部通过 SHA-256 校验后再执行安装{{
-                plan.needsRestart ? "；插件导入完成后将自动重载本地 Yotta 引擎 1 次。" : "；纯工作流部署，无需重启引擎。"
+              将下载 {{ activeCount }} 项文件（共 {{ fmtSize(plan.totalDownloadBytes) }}）{{
+                plan.needsRestart ? "，插件导入完成后将自动重载本地 Yotta 引擎 1 次。" : "，纯工作流部署，无需重启引擎。"
               }}
             </template>
           </span>
@@ -86,7 +86,7 @@ async function onConfirm() {
                 </span>
               </div>
               <div class="ps">
-                SHA-256: {{ it.sha256 || "—" }} · {{ fmtSize(it.size) }}
+                {{ fmtSize(it.size) }}
                 <template v-if="it.kind === 'workflow' && it.existingTaskId">
                   · 将原地替换并自动保留原有参数
                 </template>
@@ -99,7 +99,7 @@ async function onConfirm() {
         <div v-if="plan.requiresRiskConfirm" class="risk">
           <b>⚠ 第三方可执行插件安全提示</b>
           <div>
-            该扩展来自非官方订阅源「<strong>{{ plan.sourceName }}</strong>」，包含可执行的 <code>.ynp</code> 插件程序，安装后将以本机用户权限运行。请务必确认作者与来源可信，并核对上方 SHA-256 摘要。
+            该扩展来自第三方订阅源「<strong>{{ plan.sourceName }}</strong>」，包含可执行的 <code>.ynp</code> 插件程序，请确认作者与来源可信后再安装。
           </div>
           <label>
             <input v-model="riskConfirmed" type="checkbox" />

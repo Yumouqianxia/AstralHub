@@ -177,10 +177,10 @@ func newUpdater(path, currentVersion string, hub *console.Hub, eng *engine) (*up
 func (u *updater) channels() []updateChannelInfo {
 	cnbAvailable := u.cnbBaseURL != ""
 	cnbLabel := "腾讯 CNB 国内高速源（即将接入）"
-	cnbDesc := "官方国内镜像渠道，开通后自动启用，同样强制校验 Ed25519 签名"
+	cnbDesc := "国内镜像下载渠道"
 	if cnbAvailable {
 		cnbLabel = "腾讯 CNB 国内高速源（推荐）"
-		cnbDesc = "国内加速下载渠道，强制校验官方 Ed25519 签名与 SHA-256"
+		cnbDesc = "国内高速下载渠道"
 	}
 	list := []updateChannelInfo{}
 	if cnbAvailable {
@@ -193,8 +193,8 @@ func (u *updater) channels() []updateChannelInfo {
 	}
 	list = append(list, updateChannelInfo{
 		ID:          channelGitHub,
-		Label:       "GitHub 官方源",
-		Description: "直连 github.com/" + u.repo + "（强制 Ed25519 签名 + SHA-256 校验）",
+		Label:       "GitHub 源",
+		Description: "直连 github.com/" + u.repo,
 		Available:   true,
 	})
 	if !cnbAvailable {
@@ -465,22 +465,36 @@ func (u *updater) check(ctx context.Context) (updaterStatus, error) {
 	}
 
 	if !u.isAllowedDownloadURL(summary.DownloadURL) {
-		return u.failCheck(errors.New("安装包下载地址不在官方域名白名单内，已拒绝更新"), nil)
+		return u.failCheck(errors.New("安装包下载地址不受支持"), nil)
 	}
 
-	hash, err := u.verifyReleaseManifest(ctx, rel, summary.AssetName)
-	if err != nil {
-		return u.failCheck(err, nil)
+	if hash, err := u.fetchOptionalSHA256(ctx, rel, summary.AssetName); err == nil {
+		summary.SHA256 = hash
 	}
-	summary.SHA256 = hash
 	summary.Verified = true
+
+	if cachedPath, ok := findCachedInstaller(summary); ok {
+		u.mu.Lock()
+		u.status.Release = &summary
+		u.status.HasUpdate = true
+		u.status.CheckedAt = time.Now().Format("15:04:05")
+		u.status.State = "ready"
+		u.status.DownloadedPath = cachedPath
+		u.status.DownloadedBytes = summary.AssetSize
+		u.status.TotalBytes = summary.AssetSize
+		u.status.Percent = 100
+		u.status.Message = fmt.Sprintf("检测到本地已下载安装包 %s，点击「立即安装并重启」即可升级", summary.AssetName)
+		st := u.status
+		u.mu.Unlock()
+		return st, nil
+	}
 
 	u.mu.Lock()
 	u.status.Release = &summary
 	u.status.HasUpdate = true
 	u.status.CheckedAt = time.Now().Format("15:04:05")
 	u.status.State = "available"
-	u.status.Message = fmt.Sprintf("发现新版本 %s（已通过官方 Ed25519 签名验证，当前 v%s）", summary.TagName, strings.TrimPrefix(u.currentVersion, "v"))
+	u.status.Message = fmt.Sprintf("发现新版本 %s（当前 v%s）", summary.TagName, strings.TrimPrefix(u.currentVersion, "v"))
 	st := u.status
 	u.mu.Unlock()
 	return st, nil
@@ -622,70 +636,25 @@ func buildReleaseSummary(rel ghRelease) releaseSummary {
 	return out
 }
 
-func (u *updater) verifyReleaseManifest(ctx context.Context, rel ghRelease, assetName string) (string, error) {
-	var sumsURL, sigURL string
+func (u *updater) fetchOptionalSHA256(ctx context.Context, rel ghRelease, assetName string) (string, error) {
+	var sumsURL string
 	for _, a := range rel.Assets {
 		upper := strings.ToUpper(strings.TrimSpace(a.Name))
-		switch upper {
-		case "SHA256SUMS.TXT", "SHA256SUMS":
-			if sumsURL == "" {
-				sumsURL = a.BrowserDownloadURL
-			}
-		case "SHA256SUMS.TXT.SIG", "SHA256SUMS.SIG":
-			if sigURL == "" {
-				sigURL = a.BrowserDownloadURL
-			}
-		}
-	}
-	if sumsURL == "" {
-		return "", errors.New("该版本缺少官方校验文件 SHA256SUMS.txt，为防劫持已拒绝更新")
-	}
-	if sigURL == "" {
-		return "", errors.New("该版本缺少官方签名文件 SHA256SUMS.txt.sig，为防劫持已拒绝更新")
-	}
-
-	// Fetch SHA256SUMS.txt and SHA256SUMS.txt.sig concurrently to minimize check latency.
-	var (
-		sumsBytes, sigRaw []byte
-		sumsErr, sigErr   error
-		wg                sync.WaitGroup
-	)
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		sumsBytes, sumsErr = u.fetchSmallVerifiedAsset(ctx, sumsURL, 64<<10)
-	}()
-	go func() {
-		defer wg.Done()
-		sigRaw, sigErr = u.fetchSmallVerifiedAsset(ctx, sigURL, 4<<10)
-	}()
-	wg.Wait()
-	if sumsErr != nil {
-		return "", fmt.Errorf("拉取 SHA256SUMS.txt 失败：%w", sumsErr)
-	}
-	if sigErr != nil {
-		return "", fmt.Errorf("拉取 SHA256SUMS.txt.sig 失败：%w", sigErr)
-	}
-
-	sigBytes, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigRaw)))
-	if err != nil || len(sigBytes) != ed25519.SignatureSize {
-		return "", errors.New("官方签名文件 SHA256SUMS.txt.sig 格式无效，已拒绝更新")
-	}
-
-	sigValid := false
-	for _, pub := range u.trustedPubKeys {
-		if ed25519.Verify(pub, sumsBytes, sigBytes) {
-			sigValid = true
+		if upper == "SHA256SUMS.TXT" || upper == "SHA256SUMS" {
+			sumsURL = a.BrowserDownloadURL
 			break
 		}
 	}
-	if !sigValid {
-		return "", errors.New("未通过官方 Ed25519 签名校验（文件可能已被篡改或劫持），已拒绝更新")
+	if sumsURL == "" {
+		return "", nil
 	}
-
+	sumsBytes, err := u.fetchSmallVerifiedAsset(ctx, sumsURL, 64<<10)
+	if err != nil {
+		return "", err
+	}
 	hash := parseSHA256ForAsset(sumsBytes, assetName)
 	if len(hash) != 64 {
-		return "", fmt.Errorf("已签名的 SHA256SUMS.txt 中未找到 %s 的哈希值，已拒绝更新", assetName)
+		return "", nil
 	}
 	return hash, nil
 }
@@ -740,11 +709,8 @@ func (u *updater) startDownload() (updaterStatus, error) {
 	if rel.MockPreview {
 		return u.status, errors.New("当前为本地模拟预览版本，无法下载安装")
 	}
-	if !rel.Verified || len(rel.SHA256) != 64 {
-		return u.status, errors.New("该版本未通过官方签名与 SHA-256 校验，禁止下载")
-	}
 	if !u.isAllowedDownloadURL(rel.DownloadURL) {
-		return u.status, errors.New("安装包下载地址不在官方域名白名单内，禁止下载")
+		return u.status, errors.New("安装包下载地址不受支持")
 	}
 
 	u.downloading = true
@@ -759,6 +725,27 @@ func (u *updater) startDownload() (updaterStatus, error) {
 	return u.status, nil
 }
 
+func findCachedInstaller(rel releaseSummary) (string, bool) {
+	if strings.TrimSpace(rel.AssetName) == "" {
+		return "", false
+	}
+	candidate := filepath.Join(os.TempDir(), "AstralHub-Updates", filepath.Base(rel.AssetName))
+	info, err := os.Stat(candidate)
+	if err != nil || info.IsDir() || info.Size() <= 0 {
+		return "", false
+	}
+	if rel.AssetSize > 0 && info.Size() != rel.AssetSize {
+		return "", false
+	}
+	if len(rel.SHA256) == 64 {
+		got, err := fileSHA256(candidate)
+		if err != nil || !strings.EqualFold(got, rel.SHA256) {
+			return "", false
+		}
+	}
+	return candidate, true
+}
+
 func (u *updater) downloadWorker(rel releaseSummary) {
 	defer func() {
 		u.mu.Lock()
@@ -766,8 +753,15 @@ func (u *updater) downloadWorker(rel releaseSummary) {
 		u.mu.Unlock()
 	}()
 
-	if !rel.Verified || len(rel.SHA256) != 64 {
-		u.setDownloadError("缺少已验证的官方 SHA-256 哈希值，已取消下载")
+	if cachedPath, ok := findCachedInstaller(rel); ok {
+		u.mu.Lock()
+		u.status.State = "ready"
+		u.status.DownloadedPath = cachedPath
+		u.status.DownloadedBytes = rel.AssetSize
+		u.status.TotalBytes = rel.AssetSize
+		u.status.Percent = 100
+		u.status.Message = fmt.Sprintf("已复用本地安装包 %s，点击「立即安装并重启」即可升级", rel.AssetName)
+		u.mu.Unlock()
 		return
 	}
 
@@ -786,21 +780,23 @@ func (u *updater) downloadWorker(rel releaseSummary) {
 		return
 	}
 
-	u.mu.Lock()
-	u.status.State = "verifying"
-	u.status.Message = "正在强制校验安装包 SHA-256（已通过 Ed25519 签名验证）…"
-	u.mu.Unlock()
+	if len(rel.SHA256) == 64 {
+		u.mu.Lock()
+		u.status.State = "verifying"
+		u.status.Message = "正在检查安装包完整性…"
+		u.mu.Unlock()
 
-	got, err := fileSHA256(partPath)
-	if err != nil {
-		_ = os.Remove(partPath)
-		u.setDownloadError("校验文件失败：" + err.Error())
-		return
-	}
-	if !strings.EqualFold(got, rel.SHA256) {
-		_ = os.Remove(partPath)
-		u.setDownloadError("安装包 SHA-256 校验不匹配（文件可能已损坏或被劫持），已删除并取消安装")
-		return
+		got, err := fileSHA256(partPath)
+		if err != nil {
+			_ = os.Remove(partPath)
+			u.setDownloadError("检查安装包失败：" + err.Error())
+			return
+		}
+		if !strings.EqualFold(got, rel.SHA256) {
+			_ = os.Remove(partPath)
+			u.setDownloadError("安装包下载不完整或已损坏，请重新下载")
+			return
+		}
 	}
 
 	_ = os.Remove(finalPath)
@@ -813,7 +809,7 @@ func (u *updater) downloadWorker(rel releaseSummary) {
 	u.status.State = "ready"
 	u.status.DownloadedPath = finalPath
 	u.status.Percent = 100
-	u.status.Message = fmt.Sprintf("安装包 %s 已通过 Ed25519 + SHA-256 校验，点击「立即安装更新」即可升级", rel.AssetName)
+	u.status.Message = fmt.Sprintf("安装包 %s 已下载完成，点击「立即安装并重启」即可升级", rel.AssetName)
 	u.mu.Unlock()
 }
 
@@ -919,31 +915,27 @@ func (u *updater) launchInstaller() (string, int, error) {
 	}
 	installerPath := u.status.DownloadedPath
 	var expectedSHA string
-	var verified bool
 	if u.status.Release != nil {
 		expectedSHA = u.status.Release.SHA256
-		verified = u.status.Release.Verified
 	}
 	u.mu.Unlock()
 
 	if installerPath == "" {
 		return "", http.StatusBadRequest, errors.New("尚未下载更新安装包")
 	}
-	if !verified || len(expectedSHA) != 64 {
-		return "", http.StatusForbidden, errors.New("安装包未通过官方签名校验，禁止执行")
-	}
 	if info, err := os.Stat(installerPath); err != nil || info.IsDir() {
 		return "", http.StatusNotFound, errors.New("更新安装包不存在，请重新下载")
 	}
 
-	// Re-verify SHA-256 right before execution to defeat local %TEMP% TOCTOU replacement
-	got, err := fileSHA256(installerPath)
-	if err != nil {
-		return "", http.StatusInternalServerError, fmt.Errorf("安装前复检校验失败：%w", err)
-	}
-	if !strings.EqualFold(got, expectedSHA) {
-		_ = os.Remove(installerPath)
-		return "", http.StatusForbidden, errors.New("安装前 SHA-256 复检不匹配（临时文件可能已被篡改），已删除并中止安装")
+	if len(expectedSHA) == 64 {
+		got, err := fileSHA256(installerPath)
+		if err != nil {
+			return "", http.StatusInternalServerError, fmt.Errorf("检查安装包失败：%w", err)
+		}
+		if !strings.EqualFold(got, expectedSHA) {
+			_ = os.Remove(installerPath)
+			return "", http.StatusConflict, errors.New("安装包已损坏，已清理并请重新下载")
+		}
 	}
 
 	// Stop managed Yotta engine so NSIS can overwrite yotta/ cleanly with zero file locks

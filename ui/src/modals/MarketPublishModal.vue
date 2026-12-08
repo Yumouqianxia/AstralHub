@@ -134,7 +134,7 @@ async function onSubmit() {
       <AppIcon name="upload" />
       <div>
         <h3>发布扩展到官方市场</h3>
-        <p>上传 .yotta-workflow 或 .ynp，自动校验 SHA-256 并对齐最新依赖插件版本</p>
+        <p>上传 .yotta-workflow 或 .ynp，自动识别版本并对齐最新依赖插件</p>
       </div>
       <button type="button" class="ibtn" title="关闭" @click="app.closeModal()">
         <AppIcon name="x" size="sm" />
@@ -213,13 +213,13 @@ async function onSubmit() {
               <span style="font-size: 12px; color: var(--accent-text)">重新选择</span>
             </div>
             <div class="mono muted" style="font-size: 11px; word-break: break-all">
-              大小：{{ fmtSize(pkg.size) }} · SHA-256：{{ pkg.sha256 }}
+              文件大小：{{ fmtSize(pkg.size) }}
             </div>
           </template>
           <template v-else>
             <AppIcon name="upload" size="lg" />
             <strong style="color: var(--text-primary)">点击选择 .yotta-workflow 或 .ynp 文件</strong>
-            <span style="font-size: 12px">自动识别类型、版本、依赖插件并计算 SHA-256</span>
+            <span style="font-size: 12px">自动识别类型、版本与依赖插件</span>
           </template>
         </div>
 

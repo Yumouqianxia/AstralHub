@@ -95,7 +95,7 @@ onBeforeUnmount(() => window.removeEventListener("mousedown", onDocClick));
     <div v-else-if="app.activePage === 'market'" class="tb-ctx">
       <AppIcon name="store" />
       <span class="tb-title" style="cursor: default">扩展市场</span>
-      <span class="tb-sub">官方签名校验 · 一键部署插件与工作流</span>
+      <span class="tb-sub">一键安装与更新插件及工作流</span>
     </div>
 
     <div v-else class="tb-ctx">
