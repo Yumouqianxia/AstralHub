@@ -6,6 +6,7 @@ import { useMarketStore } from "../../stores/useMarketStore";
 import { useInboxStore } from "../../stores/useInboxStore";
 import { useUpdaterStore } from "../../stores/useUpdaterStore";
 import AppIcon from "../ui/AppIcon.vue";
+import { resolveGameIcon } from "../../utils/gameIcon";
 
 const app = useAppStore();
 const consoleStore = useConsoleStore();
@@ -15,12 +16,13 @@ const updaterStore = useUpdaterStore();
 
 const ctxMenu = ref<{ x: number; y: number; gameId: string } | null>(null);
 
-function tileTone(id: string): string {
-  const lower = id.toLowerCase();
-  if (lower.includes("wuwa")) return "t-wuwa";
+function tileTone(id: string, name: string): string {
+  const lower = `${id} ${name}`.toLowerCase();
+  if (lower.includes("wuwa") || lower.includes("鸣潮")) return "t-wuwa";
   if (lower.includes("m9a") || lower.includes("1999")) return "t-m9a";
-  if (lower.includes("zzz")) return "t-zzz";
-  return "t-yh";
+  if (lower.includes("zzz") || lower.includes("绝区零")) return "t-zzz";
+  if (lower.includes("yh") || lower.includes("异环")) return "t-yh";
+  return "";
 }
 
 function selectSpace(gameId: string) {
@@ -85,10 +87,9 @@ function onTargetCtxGame() {
       @click="app.activePage = 'workbench'"
     >
       <svg viewBox="0 0 64 64" fill="none">
-        <rect x="2" y="2" width="60" height="60" rx="16" fill="var(--bg-raised)" stroke="var(--border)" stroke-width="1.5" />
-        <ellipse cx="32" cy="32" rx="22" ry="9" stroke="var(--accent-text)" stroke-width="2" opacity=".6" transform="rotate(-24 32 32)" />
-        <path d="M32 12 35 29 52 32 35 35 32 52 29 35 12 32 29 29Z" fill="var(--accent)" />
-        <circle cx="32" cy="32" r="4.2" fill="var(--brand-gold)" />
+        <ellipse cx="32" cy="32" rx="28" ry="11.5" stroke="var(--accent-text)" stroke-width="2.6" opacity=".72" transform="rotate(-24 32 32)" />
+        <path d="M32 5 36.2 27.8 59 32 36.2 36.2 32 59 27.8 36.2 5 32 27.8 27.8Z" fill="var(--accent)" />
+        <circle cx="32" cy="32" r="5.6" fill="var(--brand-gold)" />
       </svg>
     </button>
 
@@ -102,12 +103,12 @@ function onTargetCtxGame() {
         <button
           type="button"
           class="tile"
-          :class="g.iconImage ? '' : tileTone(g.id)"
+          :class="resolveGameIcon(g) ? 'has-img' : tileTone(g.id, g.name)"
           :data-tip="`${g.name}${g.subtitle ? ' · ' + g.subtitle : ''}\n右键编辑空间`"
           @click="selectSpace(g.id)"
           @contextmenu="openSpaceCtx($event, g.id)"
         >
-          <img v-if="g.iconImage" :src="g.iconImage" :alt="g.name" />
+          <img v-if="resolveGameIcon(g)" :src="resolveGameIcon(g)" :alt="g.name" />
           <span v-else>{{ g.iconText || g.name.slice(0, 1) }}</span>
           <span
             v-if="consoleStore.snapshot?.status.running && consoleStore.snapshot.status.activeGameId === g.id"

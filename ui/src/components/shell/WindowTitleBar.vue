@@ -68,10 +68,9 @@ onBeforeUnmount(() => {
   >
     <div class="win-titlebar-left">
       <svg class="win-titlebar-logo" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-        <rect x="2" y="2" width="60" height="60" rx="16" fill="var(--bg-raised)" stroke="var(--border)" stroke-width="2" />
-        <ellipse cx="32" cy="32" rx="22" ry="9" stroke="var(--accent-text)" stroke-width="2.4" opacity=".62" transform="rotate(-24 32 32)" />
-        <path d="M32 12 35 29 52 32 35 35 32 52 29 35 12 32 29 29Z" fill="var(--accent)" />
-        <circle cx="32" cy="32" r="4.4" fill="var(--brand-gold)" />
+        <ellipse cx="32" cy="32" rx="28" ry="11.5" stroke="var(--accent-text)" stroke-width="3" opacity=".72" transform="rotate(-24 32 32)" />
+        <path d="M32 5 36.2 27.8 59 32 36.2 36.2 32 59 27.8 36.2 5 32 27.8 27.8Z" fill="var(--accent)" />
+        <circle cx="32" cy="32" r="5.6" fill="var(--brand-gold)" />
       </svg>
       <span class="win-titlebar-name">星枢 AstralHub</span>
     </div>

@@ -105,6 +105,8 @@
   position: relative; overflow: visible;
 }
 .tile img { width: 100%; height: 100%; object-fit: cover; border-radius: 9px; display: block; }
+.tile.has-img { padding: 0; background: transparent; border-color: transparent; }
+.space.on .tile.has-img { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border); }
 .space:hover .tile { color: var(--text-primary); border-color: var(--border); }
 .space.on .tile { color: var(--text-primary); border-color: var(--accent-border); box-shadow: inset 0 0 0 1px var(--accent-border); }
 .tile .run {

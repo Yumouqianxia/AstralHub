@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useAppStore } from "../stores/useAppStore";
 import { useConsoleStore } from "../stores/useConsoleStore";
 import AppIcon from "../components/ui/AppIcon.vue";
+import { resolveGameIcon } from "../utils/gameIcon";
 
 const app = useAppStore();
 const consoleStore = useConsoleStore();
@@ -16,6 +17,9 @@ const iconText = ref("");
 const subtitle = ref("");
 const iconImage = ref("");
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const previewIcon = computed(() =>
+  resolveGameIcon({ id: editingGame.value?.id, name: name.value, iconImage: iconImage.value }),
+);
 
 onMounted(() => {
   const g = editingGame.value;
@@ -95,7 +99,7 @@ function onDelete() {
     <div class="dlg-b">
       <div class="row" style="gap: 14px">
         <div class="icon-prev">
-          <img v-if="iconImage" :src="iconImage" alt="preview" />
+          <img v-if="previewIcon" :src="previewIcon" alt="preview" />
           <span v-else>{{ iconText.trim() || name.trim().slice(0, 1) || "游" }}</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 6px; flex: 1">

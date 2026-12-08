@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"Allow AstralHub main window (splash and local loopback console) minimal custom titlebar controls","remote":{"urls":["http://127.0.0.1:*"]},"local":true,"windows":["main"],"permissions":["core:window:allow-start-dragging","core:window:allow-minimize","core:window:allow-toggle-maximize","core:window:allow-close","core:window:allow-is-maximized"]}}
